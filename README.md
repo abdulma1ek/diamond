@@ -1,51 +1,85 @@
 # Project Diamond: 5-Min BTC Prediction Bot (NautilusTrader)
 
-## Overview
-Project Diamond is a high-frequency automated trading system designed for **5-Minute High-Frequency Prediction** on Polymarket, utilizing leading indicators from Binance Futures. The system is built on **NautilusTrader**, bridging Python-based strategy logic with a high-performance Rust execution core.
+## What this is
+
+A 5-minute BTC up/down prediction bot for Polymarket, built on NautilusTrader. It reads Binance Futures leading indicators (OBI, CVD, funding rate, realized vol) and converts them into a binary Black-Scholes fair value, then trades when the edge clears the Polymarket taker fee barrier.
+
+**Current status:** Signal layer and logging are production-quality. Execution layer is undergoing V2 migration (Polymarket CLOB V2 went live 2026-04-28; V1 client no longer works in production). No live or paper trades have executed yet — zero P&L baseline.
 
 ## Stack
-- **Framework:** NautilusTrader (Python/Rust)
-- **Data Source:** Binance Futures WebSocket (Funding Rates, OBI, CVD)
-- **Execution Venue:** Polymarket CLOB (Polygon Network)
-- **Oracle:** Chainlink Data Streams (Near-instant settlement)
-- **Infrastructure:** Private Alchemy/QuickNode RPCs, FastLane Atlas (MEV protection)
-- **Research:** `prediction-market-analysis` framework (36GB Polymarket + Kalshi trade history, 29 analyses via DuckDB)
 
-## Key Features
-- **Predictive Pricing:** Utilizes Black-Scholes $P(S_T > K) = N(d_2)$ to determine raw fair value probabilities.
-- **Empirical Calibration:** `src/market_calibration.py` corrects raw B-S output using real Polymarket trade data — longshot bias correction, hourly signal scaling, and EV-based side selection.
-- **Oracle-Lag Arbitrage Protection:** Real-time monitoring of Chainlink Data Streams to avoid toxic flow.
-- **Dynamic Fee Modeling:** Accounts for the 2026 Polymarket taker fee schedule (0.44% - 3.15%) in real-time.
-- **Crash-Only Design:** Prioritizes data integrity; the bot panics on invalid states and recovers from logs/state.
+| Layer | Tech |
+|-------|------|
+| Framework | NautilusTrader (Python/Rust) |
+| Signal data | Binance Futures WebSocket (OBI, CVD, funding, 1m bars) |
+| Execution venue | Polymarket CLOB V2 (Polygon) |
+| Collateral | pUSD (Polymarket USD, backed 1:1 by USDC) |
+| Settlement oracle | Chainlink Data Streams (handled by Polymarket) |
+| RPC | Alchemy/QuickNode private endpoints (`POLYGON_RPC_URL` in `.env`) |
 
-## Phase 4: Live Alpha (Infrastructure Hardening)
-The current focus is on execution fidelity and latency-sensitive safety triggers.
-- **Staleness Panic:** The system will immediately halt (Panic) if the Binance-to-Engine signal latency exceeds **500ms**. This prevents trading on stale order book states.
-- **No-Trade Zone:** To mitigate high-volatility slippage and settlement ambiguity, the system enters a hard "No-Trade Zone" in the **final 30 seconds** of every 5-minute market window.
-- **Latency Monitoring:** Real-time nanosecond-precision tracking of signal-to-order deltas.
+## Architecture
 
-## Performance Metrics
-### Latency Benchmarks (Phase 4)
-| Test Cycle | Signal-to-Engine (P50) | Signal-to-Engine (P99) | Max Latency | Outcome |
-| :--- | :--- | :--- | :--- | :--- |
-| Baseline (V4-dev) | - | - | - | Pending |
-| Post-Remediation | - | - | - | Pending |
+```
+Binance Futures WS          Polymarket CLOB V2
+(OBI / CVD / Bar / FR)  →   (HTTP + V2 signing)
+         ↓
+  V3ProductionStrategy
+  ├── SignalGenerationStrategy (base: OBI, CVD, vol, funding)
+  │   └── PaperTradingStrategy (base: paper position tracking)
+  │       └── V3ProductionStrategy (live: EMA-smoothed signals, Kelly sizing)
+  ↓
+  PolymarketExecutor → py-clob-client-v2 → CLOB V2
+```
 
-## Directory Structure
-- `src/`: Core strategy and execution logic (current development).
-- `src/market_calibration.py`: Empirical calibration components derived from prediction-market-analysis.
-- `research/prediction_market_analysis/`: Prediction market research framework (29 analyses, Polymarket + Kalshi).
-- `research/`: Strategy evolution notes and performance reports.
-- `versions/v3_stable/`: Stable snapshot of the 15m/reactive version.
-- `versions/v4_dev/`: Development environment for FastLane Atlas integration and 2026 optimizations.
-- `history/`: Archival of previous research, plans, and 2025-era logs.
+## Signal logic
 
-## Getting Started
-1. **Setup Env:** Ensure Python 3.12+ and `uv` are installed.
-2. **Install Deps:** `uv sync`
-3. **Type Check:** `pyright .`
-4. **Run Backtest:** `python run_backtest.py`
-5. **Live Deployment:** `python run_paper.py` (Paper mode) or `python run.py` (Live).
+1. **OBI** (40% weight): `(bid_vol - ask_vol) / (bid_vol + ask_vol)`, EMA-smoothed (α=0.08).
+2. **CVD** (25%): 60s rolling signed trade volume, EMA-smoothed (α=0.05).
+3. **Momentum** (25%): 10s BTC return, normalized by 0.1%.
+4. **Funding rate** (10%): background bias.
+5. **Confirmation**: at least 2-of-3 directional signals must agree.
+6. **Pricing**: Binary Black-Scholes `P(S_T > K) = N(d_2)`, discount-adjusted.
+7. **Edge gate**: `|FV - market_price| > polymarket_taker_fee + MIN_EDGE (4%)`.
+8. **Kelly sizing**: capped at 15% of balance.
+9. **No-trade zone**: final 30s of every 5-min window.
+10. **Staleness panic**: halt if Binance→engine lag > 500ms.
 
-## 2026 Fee Schedule Disclaimer
-All execution logic must account for the ~3.15% taker fee barrier at 50% probability. "Edge" is defined as $|Fair Value - Market Price| > 	ext{Fee}$.
+## Phase roadmap
+
+| Phase | Status | Goal |
+|-------|--------|------|
+| 0 — Truth & cleanup | ✅ Done | Delete dead code, fix FAIL_REPORT items, honest docs |
+| 1 — V2 migration | 🔴 Urgent | Migrate to py-clob-client-v2, pUSD collateral, V2 signing |
+| 2 — Honest backtest | ⏳ Pending | Real L2 recorder; CLOB-replay executor with slippage |
+| 3 — Shadow validation | ⏳ Pending | ≥10 days log-only; Sharpe ≥ 1.0 gate before live |
+| 4 — Real exec wiring | ⏳ Pending | Nautilus exec-client lifecycle, fill tracking |
+| 5 — Live pilot | ⏳ Pending | Tiny capital; two-strike auto-halt |
+| 6 — MM pivot (conditional) | ⏳ Conditional | Only if Phase 3 Sharpe < 1.0 |
+
+See [docs/FUTURE.md](docs/FUTURE.md) for features not yet built.
+
+## Commands
+
+```bash
+uv run python run_paper.py          # Paper trading (signal-only, no live orders until Phase 1 done)
+uv run python run_backtest.py       # Backtest (synthetic; Phase 2 will replace with L2 replay)
+uv run streamlit run dashboard.py   # Dashboard
+uv run pytest tests/ -v             # Tests
+pyright .                           # Type check
+ruff format .                       # Format
+```
+
+## Setup
+
+```bash
+uv sync
+cp .env.example .env   # fill in API keys
+pyright .
+uv run pytest tests/ -v
+```
+
+## Fee schedule (Polymarket V2, 2026)
+
+Taker fee: `1.56% × 4 × p × (1-p)` — peaks at **1.56%** at p=0.50, approaches 0 at extremes. Edge is defined as `|FV - price| > taker_fee + 4%` (MIN_EDGE).
+
+> **Warning**: 97% of Polymarket traders lose money (The Block, 2026). Realistic target for a profitable bot: Sharpe 1.5–3, ~1–5% monthly net of fees. Shadow validate before deploying any capital.

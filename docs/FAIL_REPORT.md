@@ -6,10 +6,9 @@
 - **Status:** PASS.
 - **Verification:** `tests/guardian_v4_integrity.py::test_float_leak_compliance` passed. `ModelState` and `SignalGenerationStrategy` now use `Decimal` for financial values and indicators.
 
-### 1.2 Threading Violation (HIGH)
-- **Violation:** `src/polymarket_wss.py` still contains `asyncio.sleep()`.
-- **LatencyLogger Audit:** `LatencyLogger` uses synchronous `open(..., "a")` and `json.dumps()` within the main event loop handlers (`on_order_book`, `on_trade_tick`). While $O(1)$, this is a blocking I/O operation that violates the "High-Frequency" spirit and could cause micro-stutters.
-- **Requirement:** Move `LatencyLogger` I/O to an asynchronous internal actor or use a non-blocking logging queue.
+### 1.2 Threading Violation (RESOLVED — Phase 0, 2026-04-29)
+- **Fix:** `LatencyLogger` and `TickToTradeLogger` in `src/strategy.py` now put log entries into a `queue.Queue`; a module-level daemon thread (`log-flusher`) drains writes to disk. Event handlers are fully non-blocking. `stop()` calls `queue.join()` for graceful drain on shutdown.
+- **Remaining:** `src/polymarket_wss.py` still contains `asyncio.sleep()` — will be fixed in Phase 1 (V2 migration).
 
 ### 1.3 Missing Oracle-Lag Protection (RESOLVED)
 - **Status:** PASS.
@@ -23,8 +22,8 @@
     - **Timing Audit:** Verified `nautilus_trader.core.datetime` usage for zero-overhead nanosecond precision.
 
 ## 3. Event-Handler Purity Audit
-- **Status:** WARNING.
-- **Observation:** `LatencyLogger.log_latency` introduces synchronous disk I/O into every data handler. This must be refactored to maintain $O(1)$ non-blocking purity.
+- **Status:** PASS (resolved Phase 0, 2026-04-29).
+- `LatencyLogger` and `TickToTradeLogger` now use queue-backed async I/O. Event handlers are O(1) non-blocking `queue.put_nowait()` calls.
 
 ---
 **Lead QA & Compliance Engineer**

@@ -46,7 +46,7 @@ During a 5-minute verification run on February 26, 2026:
 - **Result:** **WIN**
 - **PnL:** +$0.01 (on a $1.00 stake).
 - **Final Balance:** $11.01 (Started $10.00).
-- **ROI:** +10.1%
+- **ROI:** +10.1% ⚠️ *Single hypothetical worked example — not backtested or live P&L. Actual live trades: 0 (as of 2026-04-29).*
 
 ## 6. How to Run & Verify
 ```bash

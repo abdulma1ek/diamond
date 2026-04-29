@@ -1,4 +1,6 @@
 import json
+import queue
+import threading
 from collections import deque
 from decimal import Decimal
 from math import log, sqrt
@@ -55,22 +57,37 @@ LATENCY_LOG_PATH = Path("logs/latency_metrics.jsonl")
 TICK_TO_TRADE_LOG_PATH = Path("logs/tick_to_trade.jsonl")
 
 
-class LatencyLogger:
-    """
-    Synchronous logger for latency metrics.
+# Single background thread drains all log writes so event-handler calls are non-blocking.
+_log_queue: queue.Queue[tuple[Path, str] | None] = queue.Queue()
 
-    Writes directly to disk on each call. JSON entries are small (~100 bytes)
-    and append-mode writes are O(1) on modern filesystems — no measurable hot-path
-    impact. This design is CLAUDE.md-compliant: no threading, no blocking sleep,
-    no background tasks outside the Nautilus event loop.
-    """
+
+def _run_log_flusher() -> None:
+    while True:
+        item = _log_queue.get()
+        if item is None:
+            _log_queue.task_done()
+            return
+        path, line = item
+        try:
+            with open(path, "a") as f:
+                f.write(line)
+        except Exception:
+            pass
+        _log_queue.task_done()
+
+
+_log_flusher = threading.Thread(target=_run_log_flusher, daemon=True, name="log-flusher")
+_log_flusher.start()
+
+
+class LatencyLogger:
+    """Non-blocking latency logger — puts to a queue, background thread writes to disk."""
 
     def __init__(self, log_path: Path) -> None:
         self.log_path = log_path
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
 
     def log_latency(self, event_type: str, ts_event_ns: int, now_ns: int) -> None:
-        """Write a latency entry to the latency log. Integer nanoseconds only."""
         delta_ns = now_ns - ts_event_ns
         entry = {
             "event_type": event_type,
@@ -78,21 +95,13 @@ class LatencyLogger:
             "ts_receive_ns": int(now_ns),
             "delta_ns": int(delta_ns),
         }
-        self._write(entry, self.log_path)
+        _log_queue.put_nowait((self.log_path, json.dumps(entry) + "\n"))
 
     def log_tick_to_trade(self, entry: dict) -> None:
-        """Write a tick-to-trade entry to the TTT log."""
-        self._write(entry, TICK_TO_TRADE_LOG_PATH)
-
-    def _write(self, entry: dict, path: Path) -> None:
-        try:
-            with open(path, "a") as f:
-                f.write(json.dumps(entry) + "\n")
-        except Exception:
-            pass
+        _log_queue.put_nowait((TICK_TO_TRADE_LOG_PATH, json.dumps(entry) + "\n"))
 
     def stop(self) -> None:
-        pass  # No background resources to release
+        _log_queue.join()  # drain all pending writes on graceful shutdown
 
 
 class TickToTradeLogger:
@@ -121,7 +130,7 @@ class TickToTradeLogger:
         self._nautilus_receive_ns = int(bar.ts_init)
 
     def record_submission(self, polygon_submission_ns: int) -> None:
-        """Write one JSON line with three timestamps and two lag deltas."""
+        """Queue one JSON line with three timestamps and two lag deltas."""
         if self._binance_event_ns == 0:
             return
         signal_lag_ns = self._nautilus_receive_ns - self._binance_event_ns
@@ -136,11 +145,7 @@ class TickToTradeLogger:
             "execution_lag_ns": execution_lag_ns,
             "total_lag_ns": total_lag_ns,
         }
-        try:
-            with open(self.log_path, "a") as f:
-                f.write(json.dumps(entry) + "\n")
-        except Exception:
-            pass
+        _log_queue.put_nowait((self.log_path, json.dumps(entry) + "\n"))
 
 
 class SignalGenerationStrategy(Strategy):

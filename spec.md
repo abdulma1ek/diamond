@@ -1,77 +1,108 @@
-# Specification: 5-Minute High-Frequency Prediction Bot (Polymarket)
+# Specification: 5-Minute BTC Prediction Bot (Polymarket)
 
-## 1. Project Objective
-Build a high-frequency automated trading system using **NautilusTrader** to execute a **5-Minute High-Frequency Prediction** strategy on Bitcoin price movements. The system arbitrages the lag between leading indicators on Binance Futures and the implied probabilities on Polymarket's CLOB.
+## 1. Objective
 
-## 2. Core Architecture
+Automated trading system using NautilusTrader to predict 5-minute BTC up/down outcomes on Polymarket. Uses Binance Futures leading indicators (OBI, CVD, momentum, funding) combined with a Binary Black-Scholes fair-value model to identify edges vs. the Polymarket CLOB price.
+
+**Honest constraint:** At ≥1.56% taker fee at 50c probability, consistent profitable edge is hard. Shadow validate for ≥10 trading days before deploying capital.
+
+---
+
+## 2. Architecture
+
 - **Framework:** NautilusTrader (Python strategy layer, Rust execution core).
-- **Concurrency Model:** Actor-based asynchronous message passing (Nautilus `MessageBus`).
-- **Network:** Polygon PoS (Execution) and Binance Futures (Signal).
-- **Infrastructure:** Co-located VPS (Tokyo/NY4) with private Polygon RPC (Alchemy/QuickNode) and **FastLane Atlas** for MEV protection.
+- **Concurrency:** Actor-based message passing (Nautilus MessageBus).
+- **Strategy chain:** `V3ProductionStrategy → PaperTradingStrategy → SignalGenerationStrategy → Strategy`.
+- **Signal source:** Binance Futures (`BTCUSDT-PERP.BINANCE`).
+- **Execution venue:** Polymarket CLOB V2 (Polygon PoS).
+- **Collateral:** pUSD (Polymarket USD — USDC.e wrapped via Collateral Onramp).
 
-## 3. Data Ingestion & Signal Logic
-### A. Leading Indicators (Binance Futures)
-We subscribe to the `BTCUSDT-PERP.BINANCE` instrument.
-1.  **Order Book Imbalance (OBI):** `(bid_vol - ask_vol) / (bid_vol + ask_vol)`.
-2.  **Cumulative Volume Delta (CVD):** Tracks buyer-initiated vs. seller-initiated volume (60s window).
-3.  **Realized Volatility:** 1-minute `Bar` closes (10-bar window).
-4.  **Funding Rate:** Retained as a background bias with 15% weight.
+---
 
-### B. Execution Venue (Polymarket)
-We trade Conditional Tokens (CTF) via the Polymarket CLOB.
-*   **Market Resolution:** **Chainlink Data Streams** for near-instant settlement.
-*   **Settlement:** Automatic at the close of each 5-minute interval. The bot no longer accounts for the old UMA 2-hour liveness window.
-*   **Fees:** 2026 taker fee schedule (~3.15% at 50% probability) must be modeled dynamically.
+## 3. Signals
 
-## 4. Pricing Engine (The Math)
-We convert standard volatility into binary option probabilities to determine "Fair Value," then apply empirical calibration corrections from real market data.
+| Signal | Weight | Implementation |
+|--------|--------|----------------|
+| Order Book Imbalance (OBI) | 40% | `(bid_vol - ask_vol) / (bid_vol + ask_vol)`, EMA α=0.08 |
+| Cumulative Volume Delta (CVD) | 25% | 60s rolling signed volume, EMA α=0.05 |
+| Momentum | 25% | 10s return / 0.1%, normalized |
+| Funding rate | 10% | Background bias |
 
-### Step 1: Raw Fair Value — Binary Call Option (Cash-or-Nothing)
-$$ P(S_T > K) = N(d_2) $$
-$$ FairValue_{Yes} = e^{-rT} \times N(d_2) $$
+Confirmation: ≥2 of (OBI, CVD, Momentum) must agree on direction before generating a signal.
 
-Where:
-*   $S$: Current Binance Index Price.
-*   $K$: Polymarket Strike Price.
-*   $T$: Time to expiration (in years).
-*   $r$: Risk-free rate.
-*   $\sigma$: Implied Volatility.
-*   $d_2$: $\frac{\ln(S/K) + (r - \frac{\sigma^2}{2})T}{\sigma\sqrt{T}}$
+---
 
-### Step 2: Empirical Calibration Correction (`src/market_calibration.py`)
-Raw B-S output is adjusted using the empirical calibration curve derived from the `prediction-market-analysis` framework (36GB Polymarket trade history):
+## 4. Pricing Engine
 
-$$ FV_{adjusted} = FV_{raw} + \alpha \times \text{bias}(P_{market}) $$
+### Step 1: Raw Fair Value
+```
+FairValue_Yes = e^{-rT} × N(d_2)
 
-Where $\text{bias}(P) = \text{empirical\_win\_rate}(P) - P$ and $\alpha = 0.3$.
+d_2 = (ln(S/K) + (r - σ²/2)T) / (σ√T)
+```
+where S = Binance spot, K = Polymarket strike, T = time to expiry, σ = 10-bar realized vol.
 
-**Longshot Bias:** Prices < 15% or > 85% are systematically overpriced in prediction markets. The `LongshotBiasFilter` raises the minimum required edge by 1.5× in these zones.
+### Step 2: Fee-adjusted edge gate
+```
+adj_edge = |FV_yes - market_price| - taker_fee(market_price) - MIN_EDGE
 
-## 5. Execution Strategy
-*   **Order Type:** `Limit` orders only.
-*   **MEV Protection:** Use **FastLane Atlas Bundles** for all transaction submissions.
-*   **Edge Requirement:** Dynamic. Trade only if the calibration-adjusted EV clears both the taker fee barrier and the longshot buffer:
-    1. Compute $FV_{adjusted}$ via `CalibrationAdjuster`.
-    2. Select side via `EVCalculator.best_side()`.
-    3. Apply `HourlySignalFilter` multiplier to signal score.
-    4. Require $|FV_{adjusted} - Market\_Price| > \text{TakerFee} \times \text{LongshotMultiplier}$.
-    The taker fee barrier varies between 0.44% and 3.15% based on price. The longshot multiplier is 1.5× outside 15%–85%.
+taker_fee(p) = 1.56% × 4 × p × (1-p)   [peaks 1.56% at p=0.5]
+MIN_EDGE = 0.04  (4%)
+```
+Trade only if `adj_edge > 0`.
 
-## 6. Risk Management (Crash-Only Design)
-*   **Oracle-Lag Arbitrage Protection:** Real-time monitoring of Chainlink Data Streams to prevent being picked off by oracle updates.
-*   **Max Drawdown:** Hard stop at 10% daily loss.
-*   **Fail-Safe:** If Binance WebSocket heartbeat is lost > 3000ms, cancel all Polymarket open orders.
-*   **Crash-Only:** The bot is designed to panic on invalid states and resume from `logs/state.json`.
+### Step 3: Kelly sizing
+```
+f* = (win_prob × odds - (1 - win_prob)) / odds
+```
+Capped at `MAX_STAKE_FRACTION = 15%` of balance.
+
+---
+
+## 5. Execution
+
+- **Order type:** Limit only (via Polymarket CLOB V2).
+- **Collateral:** pUSD (wrapped from USDC.e before first order).
+- **Signing:** EIP-712 domain version "2"; new contract addresses (post V2 cutover 2026-04-28).
+
+See `docs/FUTURE.md` for MEV protection (FastLane/Chainlink SVR) — not yet implemented.
+
+---
+
+## 6. Risk Management
+
+- **Max drawdown:** Hard stop at 10% daily loss.
+- **Staleness panic:** If Binance→engine lag > 500ms, cancel all open orders and halt.
+- **No-trade zone:** Last 30s of every 5-min window (avoids settlement-window slippage).
+- **Heartbeat:** Cancel all Polymarket orders if Binance WebSocket heartbeat lost > 3000ms.
+- **Crash-only:** Panic on invalid state; resume from `logs/state.json`.
+
+---
 
 ## 7. Development Roadmap
-1.  **Phase 1 (Infra):** ✅ DONE — Nautilus `TradingNode`, private RPCs, Binance/Polymarket feeds.
-2.  **Phase 2 (Signal):** ✅ DONE — V3 `SignalGenerationStrategy` with OBI, CVD, Funding Rate, Realized Vol.
-3.  **Phase 3 (Hardening):** IN PROGRESS — V4 upgrades: latency observability, empirical calibration, property-based testing.
-    -   ✅ Empirical calibration framework (`src/market_calibration.py`) integrated.
-    -   ✅ Oracle-lag protection (30s no-trade zone) implemented.
-    -   ✅ Staleness panic at 500ms implemented.
-    -   ⏳ `TickToTradeLogger` (execution fidelity logging).
-    -   ⏳ `FastLaneBundleService` (MEV protection).
-    -   ⏳ `FeeOptimizer` (dynamic barrier engine).
-4.  **Phase 4 (Live Alpha):** Run paper mode, benchmark P50/P99 latency, validate calibration vs. live market.
-5.  **Phase 5 (Production):** Full live deployment with monitoring dashboard.
+
+| Phase | Status | Goal |
+|-------|--------|------|
+| 0 — Truth & cleanup | ✅ Done | Dead code removed, FAIL_REPORT resolved, honest docs |
+| 1 — CLOB V2 migration | 🔴 Next | py-clob-client-v2, pUSD wrap, EIP-712 v2, V2 endpoints |
+| 2 — Honest backtest | ⏳ Pending | Real L2 recorder; CLOB-replay executor with slippage/fees |
+| 3 — Shadow validation | ⏳ Pending | ≥10 days, log-only; Sharpe ≥1.0 gate |
+| 4 — Real exec wiring | ⏳ Pending | Nautilus exec-client, fills, partials |
+| 5 — Live pilot | ⏳ Pending | Tiny capital; two-strike auto-halt |
+| 6 — MM pivot | ⏳ Conditional | If Phase 3 Sharpe < 1.0: maker market-making strategy |
+
+---
+
+## 8. Key Constants (`src/v3_strategy.py`)
+
+| Constant | Value | Meaning |
+|----------|-------|---------|
+| `MIN_EDGE` | 0.04 | Minimum edge above fee before trading |
+| `MAX_STAKE_FRACTION` | 0.15 | Kelly cap (15% of balance) |
+| `STALENESS_THRESHOLD_NS` | 500_000_000 | 500ms panic threshold |
+| `NO_TRADE_ZONE_SECONDS` | 30 | Blackout before window close |
+| `SIGNAL_COOLDOWN_S` | 30 | Minimum time between signals |
+| `OBI_WEIGHT` | 0.40 | |
+| `CVD_WEIGHT` | 0.25 | |
+| `MOMENTUM_WEIGHT` | 0.25 | |
+| `FUNDING_WEIGHT` | 0.10 | |

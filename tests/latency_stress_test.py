@@ -72,7 +72,8 @@ def test_latency_logger_no_floats():
     now = 1000450000
     
     logger.log_latency("test", ts_event, now)
-    
+    logger.stop()  # drain the async write queue before reading
+
     with open(log_path, "r") as f:
         line = f.readline()
         data = json.loads(line)
