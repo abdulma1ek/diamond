@@ -64,7 +64,7 @@ class PolymarketWSSActor(Actor):
             ) as ws:
                 self._ws = ws
                 # 1. Subscribe to market channel
-                sub_msg = {"type": "market", "assets_ids": self.asset_ids}
+                sub_msg = {"type": "market", "asset_ids": self.asset_ids}
                 await ws.send(json.dumps(sub_msg))
                 self.log.info(f"Subscribed to assets: {self.asset_ids}")
 
