@@ -1,0 +1,4 @@
+# file: /Users/abdulmalek/Diamond/1/src/pricing.py
+# hypothesis_version: 6.151.9
+
+[0.0, 0.0001, 0.0156, 0.05, 0.5, 0.9999, 1.0, 4.0, 5.0, 525600.0]

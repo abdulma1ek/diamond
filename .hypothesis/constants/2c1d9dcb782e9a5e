@@ -1,0 +1,4 @@
+# file: /Users/abdulmalek/Diamond/1/src/polymarket_wss.py
+# hypothesis_version: 6.151.9
+
+[5000000000, 10000000000, 'PING', 'PONG', 'User-Agent', 'asks', 'asset_id', 'assets_ids', 'bids', 'book', 'event_type', 'market', 'price', 'price_changes', 'size', 'type']

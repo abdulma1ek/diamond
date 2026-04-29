@@ -1,0 +1,14 @@
+{
+  "project": "Diamond BTC 5-Min HFT",
+  "version": "4.0-stable",
+  "status": "GREEN",
+  "last_updated": "2026-02-27",
+  "current_directive": "Unit 1: Execution Fidelity",
+  "active_tasks": {
+    "builder": "Implement TickToTradeLogger in src/strategy.py. Capture Binance_Event_Time, Nautilus_Receive_Time, and Polygon_Submission_Time. Log to logs/latency.jsonl.",
+    "guardian": "Create tests/test_hft_staleness.py. Force-inject a 501ms delay into the Binance feed and verify the bot triggers a NautilusTrader.Panic.",
+    "archiver": "COMPLETED: Segmented logs, updated README with Phase 4 specs/benchmarks table, and snapshotted src to versions/v4_stable_remediated/."
+  },
+  "blockers": [],
+  "next_sync_point": "Execution Fidelity Audit Complete"
+}

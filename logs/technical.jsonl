@@ -1,0 +1,4 @@
+{"ts": 1773763644.3800619, "uptime": 0, "event": "session_start", "data": {"balance": 50.0, "duration": 600, "polymarket": "connected", "market": "Bitcoin Up or Down - March 17, 12:05PM-12:10PM ET"}}
+{"ts": 1773763645.2099352, "uptime": 0, "event": "strategy_init", "data": {"version": "V3", "balance": 50.0, "weights": {"obi": 0.4, "cvd": 0.25, "funding": 0.1}, "thresholds": {"low_vol": 0.2, "high_vol": 0.12}, "ema_alpha": {"obi": 0.08, "cvd": 0.05}, "cooldown_s": 30, "max_stake": 0.15}}
+{"ts": 1773763647.0679832, "uptime": 2, "event": "subscription", "data": {"type": "mark_price", "status": "ok"}}
+{"ts": 1773763647.068809, "uptime": 2, "event": "strategy_start", "data": {"status": "running"}}

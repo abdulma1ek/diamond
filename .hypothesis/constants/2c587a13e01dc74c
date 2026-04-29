@@ -1,0 +1,4 @@
+# file: /Users/abdulmalek/Diamond/1/src/strategy.py
+# hypothesis_version: 6.151.9
+
+[-1.0, 0.0, 0.05, 0.3, 0.8, 1.0, 2.0, 5.0, 525600.0, 300, 1000, 5000, 10000, 525600, 500000000, 1000000000, 60000000000, '0', '0.0', '0.01', '0.10', '0.15', '0.25', '0.30', '0.60', '1.0', '10.0', 'BTCUSDT-PERP.BINANCE', 'BUY', 'NO', 'SELL', 'YES', 'a', 'adj_edge', 'bar', 'delta_ns', 'event_type', 'funding_rate', 'order_book', 'price', 'side', 'size', 'tick_to_trade_ns', 'trade_tick', 'ts_event_ns', 'ts_receive_ns', 'ts_tick_ns', 'ts_trade_ns']

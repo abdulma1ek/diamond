@@ -1,0 +1,263 @@
+2026-02-26T21:57:21.558717000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: =================================================================
+2026-02-26T21:57:21.558997000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode:  NAUTILUS TRADER - Automated Algorithmic Trading Platform
+2026-02-26T21:57:21.558998000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode:  by Nautech Systems Pty Ltd.
+2026-02-26T21:57:21.558998001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode:  Copyright (C) 2015-2026. All rights reserved.
+2026-02-26T21:57:21.558998002Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: =================================================================
+2026-02-26T21:57:21.558999000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: 
+2026-02-26T21:57:21.558999001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⣴⣶⡟⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+2026-02-26T21:57:21.558999002Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣰⣾⣿⣿⣿⠀⢸⣿⣿⣿⣿⣶⣶⣤⣀⠀⠀⠀⠀⠀
+2026-02-26T21:57:21.558999003Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: ⠀⠀⠀⠀⠀⠀⢀⣴⡇⢀⣾⣿⣿⣿⣿⣿⠀⣾⣿⣿⣿⣿⣿⣿⣿⠿⠓⠀⠀⠀⠀
+2026-02-26T21:57:21.559000000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: ⠀⠀⠀⠀⠀⣰⣿⣿⡀⢸⣿⣿⣿⣿⣿⣿⠀⣿⣿⣿⣿⣿⣿⠟⠁⣠⣄⠀⠀⠀⠀
+2026-02-26T21:57:21.559000001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: ⠀⠀⠀⠀⢠⣿⣿⣿⣇⠀⢿⣿⣿⣿⣿⣿⠀⢻⣿⣿⣿⡿⢃⣠⣾⣿⣿⣧⡀⠀⠀
+2026-02-26T21:57:21.559000002Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: ⠀⠀⠀⠠⣾⣿⣿⣿⣿⣿⣧⠈⠋⢀⣴⣧⠀⣿⡏⢠⡀⢸⣿⣿⣿⣿⣿⣿⣿⡇⠀
+2026-02-26T21:57:21.559000003Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: ⠀⠀⠀⣀⠙⢿⣿⣿⣿⣿⣿⠇⢠⣿⣿⣿⡄⠹⠃⠼⠃⠈⠉⠛⠛⠛⠛⠛⠻⠇⠀
+2026-02-26T21:57:21.559001000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: ⠀⠀⢸⡟⢠⣤⠉⠛⠿⢿⣿⠀⢸⣿⡿⠋⣠⣤⣄⠀⣾⣿⣿⣶⣶⣶⣦⡄⠀⠀⠀
+2026-02-26T21:57:21.559001001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: ⠀⠀⠸⠀⣾⠏⣸⣷⠂⣠⣤⠀⠘⢁⣴⣾⣿⣿⣿⡆⠘⣿⣿⣿⣿⣿⣿⠀⠀⠀⠀
+2026-02-26T21:57:21.559001002Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: ⠀⠀⠀⠀⠛⠀⣿⡟⠀⢻⣿⡄⠸⣿⣿⣿⣿⣿⣿⣿⡀⠘⣿⣿⣿⣿⠟⠀⠀⠀⠀
+2026-02-26T21:57:21.559001003Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: ⠀⠀⠀⠀⠀⠀⣿⠇⠀⠀⢻⡿⠀⠈⠻⣿⣿⣿⣿⣿⡇⠀⢹⣿⠿⠋⠀⠀⠀⠀⠀
+2026-02-26T21:57:21.559001004Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: ⠀⠀⠀⠀⠀⠀⠋⠀⠀⠀⡘⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠁⠀⠀⠀⠀⠀⠀⠀
+2026-02-26T21:57:21.559002000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: 
+2026-02-26T21:57:21.559002001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: =================================================================
+2026-02-26T21:57:21.559002002Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode:  SYSTEM SPECIFICATION
+2026-02-26T21:57:21.559002003Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: =================================================================
+2026-02-26T21:57:21.559002004Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: CPU architecture: Apple M1
+2026-02-26T21:57:21.559003000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: CPU(s): 8 @ 3204 MHz
+2026-02-26T21:57:21.559004000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: OS: kernel-24.1.0 macOS 15.1.1 Sequoia
+2026-02-26T21:57:21.559038000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: =================================================================
+2026-02-26T21:57:21.559039000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode:  MEMORY USAGE
+2026-02-26T21:57:21.559039001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: =================================================================
+2026-02-26T21:57:21.559432000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: RAM-Total: 8.00 GiB
+2026-02-26T21:57:21.559433000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: RAM-Used: 6.46 GiB (80.69%)
+2026-02-26T21:57:21.559435000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: RAM-Avail: 1.54 GiB (19.31%)
+2026-02-26T21:57:21.559437000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Swap-Total: 15.00 GiB
+2026-02-26T21:57:21.559438000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Swap-Used: 13.80 GiB (91.98%)
+2026-02-26T21:57:21.559438001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Swap-Avail: 1.20 GiB (8.02%)
+2026-02-26T21:57:21.559515000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: =================================================================
+2026-02-26T21:57:21.559516000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode:  IDENTIFIERS
+2026-02-26T21:57:21.559516001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: =================================================================
+2026-02-26T21:57:21.559517000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: trader_id: c26c53ee-7147-439b-9561-3b1c77719c27
+2026-02-26T21:57:21.559517001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: machine_id: Abdulmaleks-MacBook-Pro.local
+2026-02-26T21:57:21.559518000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: instance_id: 853caa61-8f0a-4955-8edd-b5a389f0ee1f
+2026-02-26T21:57:21.559518001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: PID: 55656
+2026-02-26T21:57:21.559519000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: =================================================================
+2026-02-26T21:57:21.559519001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode:  VERSIONING
+2026-02-26T21:57:21.559519002Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: =================================================================
+2026-02-26T21:57:21.560847000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: nautilus_trader: 1.222.0
+2026-02-26T21:57:21.563073000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: python: 3.12.4
+2026-02-26T21:57:21.563080000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: numpy: 2.4.1
+2026-02-26T21:57:21.563084000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: pandas: 2.3.3
+2026-02-26T21:57:21.563086000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: msgspec: 0.20.0
+2026-02-26T21:57:21.563088000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: pyarrow: 23.0.0
+2026-02-26T21:57:21.563089000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: pytz: 2025.2
+2026-02-26T21:57:21.563091000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: uvloop: 0.22.1
+2026-02-26T21:57:21.563091001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: =================================================================
+2026-02-26T21:57:21.563910000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Building system kernel
+2026-02-26T21:57:21.564866000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.MessageBus: config.database=None
+2026-02-26T21:57:21.564868000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.MessageBus: config.encoding='msgpack'
+2026-02-26T21:57:21.564869000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.MessageBus: config.timestamps_as_iso8601=False
+2026-02-26T21:57:21.564869001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.MessageBus: config.buffer_interval_ms=None
+2026-02-26T21:57:21.564870000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.MessageBus: config.autotrim_mins=None
+2026-02-26T21:57:21.564871000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.MessageBus: config.use_trader_prefix=True
+2026-02-26T21:57:21.564871001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.MessageBus: config.use_trader_id=True
+2026-02-26T21:57:21.564871002Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.MessageBus: config.use_instance_id=False
+2026-02-26T21:57:21.564872000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.MessageBus: config.streams_prefix='stream'
+2026-02-26T21:57:21.564873000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.MessageBus: config.types_filter=None
+2026-02-26T21:57:21.565578000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.Cache: READY
+2026-02-26T21:57:21.569455000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: READY
+2026-02-26T21:57:21.571431000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: config.graceful_shutdown_on_exception=False
+2026-02-26T21:57:21.571766000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.RiskEngine: READY
+2026-02-26T21:57:21.572933000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.RiskEngine: TradingState is ACTIVE
+2026-02-26T21:57:21.572995000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.Throttler-ORDER_SUBMIT_THROTTLER: READY
+2026-02-26T21:57:21.573154000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.RiskEngine: Set MAX_ORDER_SUBMIT_RATE: 100/00:00:01
+2026-02-26T21:57:21.573169000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.Throttler-ORDER_MODIFY_THROTTLER: READY
+2026-02-26T21:57:21.573178000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.RiskEngine: Set MAX_ORDER_MODIFY_RATE: 100/00:00:01
+2026-02-26T21:57:21.573222000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.RiskEngine: config.graceful_shutdown_on_exception=False
+2026-02-26T21:57:21.573500000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: READY
+2026-02-26T21:57:21.573680000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.snapshot_orders=False
+2026-02-26T21:57:21.573682000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.snapshot_positions=False
+2026-02-26T21:57:21.573683000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.snapshot_positions_interval_secs=None
+2026-02-26T21:57:21.573683001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.allow_overfills=False
+2026-02-26T21:57:21.573723000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.reconciliation=True
+2026-02-26T21:57:21.573726000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.reconciliation_lookback_mins=None
+2026-02-26T21:57:21.573726001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.reconciliation_instrument_ids=None
+2026-02-26T21:57:21.573727000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.filter_unclaimed_external_orders=False
+2026-02-26T21:57:21.573727001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.filter_position_reports=False
+2026-02-26T21:57:21.573728000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.filtered_client_order_ids=None
+2026-02-26T21:57:21.573729000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.inflight_check_interval_ms=2000
+2026-02-26T21:57:21.573729001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.inflight_check_threshold_ms=5000
+2026-02-26T21:57:21.573730000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.inflight_check_retries=5
+2026-02-26T21:57:21.573730001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.own_books_audit_interval_secs=None
+2026-02-26T21:57:21.573731000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.open_check_interval_secs=None
+2026-02-26T21:57:21.573731001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.open_check_open_only=True
+2026-02-26T21:57:21.573732000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.open_check_lookback_mins=60
+2026-02-26T21:57:21.573732001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.open_check_threshold_ms=5000
+2026-02-26T21:57:21.573733000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.open_check_missing_retries=5
+2026-02-26T21:57:21.573733001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.max_single_order_queries_per_cycle=10
+2026-02-26T21:57:21.573734000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.single_order_query_delay_ms=100
+2026-02-26T21:57:21.573734001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.position_check_interval_secs=None
+2026-02-26T21:57:21.573735000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.position_check_lookback_mins=60
+2026-02-26T21:57:21.573735001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.position_check_threshold_ms=5000
+2026-02-26T21:57:21.573739000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.reconciliation_startup_delay_secs=10.0
+2026-02-26T21:57:21.573740000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.purge_closed_orders_interval_mins=None
+2026-02-26T21:57:21.573742000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.purge_closed_orders_buffer_mins=None
+2026-02-26T21:57:21.573743000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.purge_closed_positions_interval_mins=None
+2026-02-26T21:57:21.573744000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.purge_closed_positions_buffer_mins=None
+2026-02-26T21:57:21.573745000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.purge_account_events_interval_mins=None
+2026-02-26T21:57:21.573745001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.purge_account_events_lookback_mins=None
+2026-02-26T21:57:21.573746000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.purge_from_database=False
+2026-02-26T21:57:21.573748000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: config.graceful_shutdown_on_exception=False
+2026-02-26T21:57:21.574593000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.Cache: Cached 0 general objects from database
+2026-02-26T21:57:21.574612000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.Cache: Cached 0 currencies from database
+2026-02-26T21:57:21.574615000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.Cache: Cached 0 instruments from database
+2026-02-26T21:57:21.574618000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.Cache: Cached 0 accounts from database
+2026-02-26T21:57:21.574619000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.Cache: Cached 0 orders from database
+2026-02-26T21:57:21.574636000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.Cache: Cached 0 order lists from database
+2026-02-26T21:57:21.574638000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.Cache: Cached 0 positions from database
+2026-02-26T21:57:21.574661000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.Cache: Checking data integrity
+2026-02-26T21:57:21.574712000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.Cache: Integrity check passed in 37μs
+2026-02-26T21:57:21.574930000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: Loaded cache in 0ms
+2026-02-26T21:57:21.575279000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.OrderEmulator: READY
+2026-02-26T21:57:21.575660000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.c26c53ee-7147-439b-9561-3b1c77719c27: READY
+2026-02-26T21:57:21.575683000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Initialized in 23ms
+2026-02-26T21:57:21.575711000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: has_cache_backing=False
+2026-02-26T21:57:21.575715000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: has_msgbus_backing=False
+2026-02-26T21:57:21.579301000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.PolymarketWSSActor: READY
+2026-02-26T21:57:21.579354000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.c26c53ee-7147-439b-9561-3b1c77719c27: Registered Component PolymarketWSSActor
+2026-02-26T21:57:22.280298000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Building data client for BINANCE
+2026-02-26T21:57:22.288532000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.BinanceFuturesInstrumentProvider: READY
+2026-02-26T21:57:22.290225000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: READY
+2026-02-26T21:57:22.290329000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: Key type: HMAC
+2026-02-26T21:57:22.290333000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: Account type: USDT_FUTURES
+2026-02-26T21:57:22.290334000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: config.update_instruments_interval_mins=60
+2026-02-26T21:57:22.290335000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: config.use_agg_trade_ticks=False
+2026-02-26T21:57:22.290347000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: Base url HTTP https://fapi.binance.com
+2026-02-26T21:57:22.290348000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: Base url WebSocket wss://fstream.binance.com
+2026-02-26T21:57:22.290820000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: Registered BINANCE
+2026-02-26T21:57:22.290832000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Building execution client for POLYMARKET
+2026-02-26T21:57:22.290836000Z [ERROR] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: No `LiveExecClientFactory` registered for POLYMARKET
+2026-02-26T21:57:22.291204000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: READY
+2026-02-26T21:57:22.291294000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: Registered OMS.UNSPECIFIED for Strategy V3-000
+2026-02-26T21:57:22.291300000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.c26c53ee-7147-439b-9561-3b1c77719c27: Registered Strategy V3-000
+2026-02-26T21:57:22.291555000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: STARTING
+2026-02-26T21:57:22.291625000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: RUNNING
+2026-02-26T21:57:22.291792000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: RUNNING
+2026-02-26T21:57:22.291954000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.RiskEngine: RUNNING
+2026-02-26T21:57:22.291985000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: Started reconciliation task
+2026-02-26T21:57:22.291993000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: RUNNING
+2026-02-26T21:57:22.292017000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: Connecting all clients...
+2026-02-26T21:57:22.292021000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: Connecting...
+2026-02-26T21:57:22.292039000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: No clients to connect
+2026-02-26T21:57:22.292045000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Awaiting engine connections and initializations (120.0s timeout)...
+2026-02-26T21:57:22.292356000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: Starting continuous reconciliation with intervals: inflight=2000ms, consistency=Nones, position=Nones
+2026-02-26T21:57:22.292361000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: Awaiting startup reconciliation completion before starting continuous checks
+2026-02-26T21:57:22.292374000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.BinanceFuturesInstrumentProvider: Initializing instruments...
+2026-02-26T21:57:22.292394000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.BinanceFuturesInstrumentProvider: Loading instruments: BTCUSDT-PERP.BINANCE...
+2026-02-26T21:57:23.691942000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.BinanceFuturesInstrumentProvider: Loaded 1 instruments
+2026-02-26T21:57:23.691964000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.BinanceFuturesInstrumentProvider: Initialized instruments
+2026-02-26T21:57:23.692446000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: Connected
+2026-02-26T21:57:23.692504000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Awaiting execution state reconciliation (30.0s timeout)...
+2026-02-26T21:57:23.692528000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Execution state reconciled
+2026-02-26T21:57:23.692765000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.OrderEmulator: No emulated orders to reactivate
+2026-02-26T21:57:23.692816000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.OrderEmulator: RUNNING
+2026-02-26T21:57:23.693147000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.Portfolio: Initialized 0 open orders
+2026-02-26T21:57:23.693153000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.Portfolio: Initialized 0 open positions
+2026-02-26T21:57:23.693156000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Awaiting portfolio initialization (10.0s timeout)...
+2026-02-26T21:57:23.693956000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: Startup reconciliation completed
+2026-02-26T21:57:23.693960000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: Applying post-reconciliation startup delay (10.0s)
+2026-02-26T21:57:23.693986000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Portfolio initialized
+2026-02-26T21:57:23.694022000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.PolymarketWSSActor: PolymarketWSSActor started for assets: []
+2026-02-26T21:57:23.694030000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.PolymarketWSSActor: RUNNING
+2026-02-26T21:57:23.694057000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: self.config.oms_type=None
+2026-02-26T21:57:23.694061000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: self.config.external_order_claims=None
+2026-02-26T21:57:23.694061001Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: self.config.manage_gtd_expiry=False
+2026-02-26T21:57:23.694082000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: Set ClientOrderIdGenerator client_order_id count to 0
+2026-02-26T21:57:23.694084000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: Set ClientOrderIdGenerator order_list_id count to 0
+2026-02-26T21:57:23.694100000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: SignalGenerationStrategy starting — subscribing to data streams...
+2026-02-26T21:57:23.695353000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: [CMD]--> SubscribeOrderBook(instrument_id=BTCUSDT-PERP.BINANCE, data_type=OrderBookDelta{'instrument_id': InstrumentId('BTCUSDT-PERP.BINANCE')}, book_type=2, depth=10, managed=True, interval_ms=1000, client_id=None, venue=BINANCE)
+2026-02-26T21:57:23.695395000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: [CMD]--> SubscribeTradeTicks(instrument_id=BTCUSDT-PERP.BINANCE, client_id=None, venue=BINANCE)
+2026-02-26T21:57:23.696214000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: [CMD]--> SubscribeBars(bar_type=BTCUSDT-PERP.BINANCE-1-MINUTE-LAST-EXTERNAL, client_id=None, venue=BINANCE)
+2026-02-26T21:57:23.696219000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: Subscribed to OrderBook (1s interval), TradeTick, 1-min Bar
+2026-02-26T21:57:23.763551000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: Paper trading active | balance=$10.00 | Polymarket: CONNECTED
+2026-02-26T21:57:23.763833000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: [CMD]--> SubscribeData(client_id=None, venue=BINANCE, data_type=BinanceFuturesMarkPriceUpdate{'instrument_id': InstrumentId('BTCUSDT-PERP.BINANCE')}, params={'update_catalog': False})
+2026-02-26T21:57:23.764577000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: V3 Strategy: started with EMA-smoothed signals
+2026-02-26T21:57:23.764619000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: RUNNING
+2026-02-26T21:57:23.764629000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.c26c53ee-7147-439b-9561-3b1c77719c27: RUNNING
+2026-02-26T21:57:23.764642000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: RUNNING
+2026-02-26T21:57:24.468394000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.BinanceWebSocketClient: ws-client 0: Connected to wss://fstream.binance.com
+2026-02-26T21:57:24.468436000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: OrderBook snapshot rebuild for BTCUSDT-PERP.BINANCE @ depth 10 starting
+2026-02-26T21:57:24.475986000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: Subscribed BTCUSDT-PERP.BINANCE trades
+2026-02-26T21:57:24.475997000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: Subscribed BTCUSDT-PERP.BINANCE-1-MINUTE-LAST-EXTERNAL bars
+2026-02-26T21:57:24.475999000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: Subscribed BinanceFuturesMarkPriceUpdate{'instrument_id': InstrumentId('BTCUSDT-PERP.BINANCE')}
+2026-02-26T21:57:24.701943000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: OrderBook snapshot rebuild for BTCUSDT-PERP.BINANCE completed
+2026-02-26T21:57:24.701964000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: Subscribed BTCUSDT-PERP.BINANCE order book deltas; depth=10
+2026-02-26T21:59:23.177970000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: STOPPING
+2026-02-26T21:59:23.181065000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.PolymarketWSSActor: PolymarketWSSActor stopped.
+2026-02-26T21:59:23.181221000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.PolymarketWSSActor: Canceling executor tasks
+2026-02-26T21:59:23.183558000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.PolymarketWSSActor: STOPPED
+2026-02-26T21:59:23.184568000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: 
+============================================================
+  PAPER TRADING SCOREBOARD (Polymarket Synced)
+============================================================
+  Balance:      $10.00 (started: $10.00)
+  ROI:          +0.0%
+  Total PnL:    $+0.00
+  Record:       0W - 0L
+  Win Rate:     0.0%
+  Pending:      0
+============================================================
+2026-02-26T21:59:23.184580000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: SignalGenerationStrategy stopped.
+2026-02-26T21:59:23.185223000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: Canceled Timer(name=dashboard_heartbeat)
+2026-02-26T21:59:23.185225000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: Canceled Timer(name=settle_predictions)
+2026-02-26T21:59:23.185226000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: Canceling executor tasks
+2026-02-26T21:59:23.185416000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: STOPPED
+2026-02-26T21:59:23.185427000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.c26c53ee-7147-439b-9561-3b1c77719c27: STOPPED
+2026-02-26T21:59:23.185640000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Awaiting post stop (10.0s timeout)...
+2026-02-26T21:59:33.189750000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: STOPPED
+2026-02-26T21:59:33.190041000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: Disconnecting all clients...
+2026-02-26T21:59:33.190058000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: Disconnecting...
+2026-02-26T21:59:33.190143000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: No clients to disconnect
+2026-02-26T21:59:33.190217000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Awaiting engine disconnections (10.0s timeout)...
+2026-02-26T21:59:33.314729000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.BinanceWebSocketClient: Disconnected all clients from wss://fstream.binance.com
+2026-02-26T21:59:33.315299000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: Disconnected
+2026-02-26T21:59:33.315756000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: STOPPED
+2026-02-26T21:59:33.316990000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.RiskEngine: STOPPED
+2026-02-26T21:59:33.317566000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: STOPPED
+2026-02-26T21:59:33.318078000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.OrderEmulator: Canceled Timer(name=OrderBook|BTCUSDT-PERP.BINANCE|1000)
+2026-02-26T21:59:33.318237000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.OrderEmulator: STOPPED
+2026-02-26T21:59:33.318263000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: STOPPED
+2026-02-26T21:59:33.318783000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: DataCommand message queue canceled
+2026-02-26T21:59:33.318823000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: DataCommand message queue stopped with 1 message(s) on queue
+2026-02-26T21:59:33.319664000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: DataResponse message queue canceled
+2026-02-26T21:59:33.319668000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: DataResponse message queue stopped with 1 message(s) on queue
+2026-02-26T21:59:33.319685000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: RequestData message queue canceled
+2026-02-26T21:59:33.319688000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: RequestData message queue stopped with 1 message(s) on queue
+2026-02-26T21:59:33.319715000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: Data message queue canceled
+2026-02-26T21:59:33.319732000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: Data message queue stopped with 1 message(s) on queue
+2026-02-26T21:59:33.320067000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.RiskEngine: Canceled task 'run_cmd_queue'
+2026-02-26T21:59:33.320086000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.RiskEngine: Command message queue stopped with 1 message(s) on queue
+2026-02-26T21:59:33.320100000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.RiskEngine: Canceled task 'run_evt_queue'
+2026-02-26T21:59:33.320102000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.RiskEngine: Event message queue stopped with 1 message(s) on queue
+2026-02-26T21:59:33.320219000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: Canceled task 'run_cmd_queue'
+2026-02-26T21:59:33.320297000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: Command message queue stopped with 1 message(s) on queue
+2026-02-26T21:59:33.320308000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: Canceled task 'run_evt_queue'
+2026-02-26T21:59:33.320309000Z [WARN] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: Event message queue stopped with 1 message(s) on queue
+2026-02-26T21:59:33.320482000Z [ERROR] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: 
+2026-02-26T21:59:33.321339000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataClient-BINANCE: DISPOSED
+2026-02-26T21:59:33.321347000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.DataEngine: DISPOSED
+2026-02-26T21:59:33.321590000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.RiskEngine: DISPOSED
+2026-02-26T21:59:33.321604000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.ExecEngine: DISPOSED
+2026-02-26T21:59:33.322061000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.MessageBus: Closed message bus
+2026-02-26T21:59:33.322271000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.PolymarketWSSActor: DISPOSED
+2026-02-26T21:59:33.322306000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.c26c53ee-7147-439b-9561-3b1c77719c27: Cleared actors
+2026-02-26T21:59:33.322532000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.V3-PROD-001: DISPOSED
+2026-02-26T21:59:33.322540000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.c26c53ee-7147-439b-9561-3b1c77719c27: Cleared trading strategies
+2026-02-26T21:59:33.322542000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.c26c53ee-7147-439b-9561-3b1c77719c27: Cleared execution algorithms
+2026-02-26T21:59:33.322549000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.c26c53ee-7147-439b-9561-3b1c77719c27: DISPOSED
+2026-02-26T21:59:33.322560000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Shutting down executor
+2026-02-26T21:59:33.322632000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Stopping event loop
+2026-02-26T21:59:33.322677000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Canceling pending task 'Task-22' (id=5458850624)
+2026-02-26T21:59:33.322683000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Canceling pending task 'Task-23' (id=5458851008)
+2026-02-26T21:59:33.322685000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Event loop still running; scheduling task cleanup
+2026-02-26T21:59:33.322699000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: Task cancellation completed
+2026-02-26T21:59:33.322706000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: loop.is_running=True
+2026-02-26T21:59:33.322708000Z [INFO] c26c53ee-7147-439b-9561-3b1c77719c27.TradingNode: loop.is_closed=False

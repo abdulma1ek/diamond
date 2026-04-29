@@ -1,0 +1,419 @@
+2026-03-17T16:07:24.362989000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: =================================================================
+2026-03-17T16:07:24.363192000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode:  NAUTILUS TRADER - Automated Algorithmic Trading Platform
+2026-03-17T16:07:24.363192001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode:  by Nautech Systems Pty Ltd.
+2026-03-17T16:07:24.363193000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode:  Copyright (C) 2015-2026. All rights reserved.
+2026-03-17T16:07:24.363193001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: =================================================================
+2026-03-17T16:07:24.363194000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: 
+2026-03-17T16:07:24.363194001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⣴⣶⡟⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+2026-03-17T16:07:24.363195000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣰⣾⣿⣿⣿⠀⢸⣿⣿⣿⣿⣶⣶⣤⣀⠀⠀⠀⠀⠀
+2026-03-17T16:07:24.363195001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: ⠀⠀⠀⠀⠀⠀⢀⣴⡇⢀⣾⣿⣿⣿⣿⣿⠀⣾⣿⣿⣿⣿⣿⣿⣿⠿⠓⠀⠀⠀⠀
+2026-03-17T16:07:24.363195002Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: ⠀⠀⠀⠀⠀⣰⣿⣿⡀⢸⣿⣿⣿⣿⣿⣿⠀⣿⣿⣿⣿⣿⣿⠟⠁⣠⣄⠀⠀⠀⠀
+2026-03-17T16:07:24.363196000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: ⠀⠀⠀⠀⢠⣿⣿⣿⣇⠀⢿⣿⣿⣿⣿⣿⠀⢻⣿⣿⣿⡿⢃⣠⣾⣿⣿⣧⡀⠀⠀
+2026-03-17T16:07:24.363196001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: ⠀⠀⠀⠠⣾⣿⣿⣿⣿⣿⣧⠈⠋⢀⣴⣧⠀⣿⡏⢠⡀⢸⣿⣿⣿⣿⣿⣿⣿⡇⠀
+2026-03-17T16:07:24.363197000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: ⠀⠀⠀⣀⠙⢿⣿⣿⣿⣿⣿⠇⢠⣿⣿⣿⡄⠹⠃⠼⠃⠈⠉⠛⠛⠛⠛⠛⠻⠇⠀
+2026-03-17T16:07:24.363197001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: ⠀⠀⢸⡟⢠⣤⠉⠛⠿⢿⣿⠀⢸⣿⡿⠋⣠⣤⣄⠀⣾⣿⣿⣶⣶⣶⣦⡄⠀⠀⠀
+2026-03-17T16:07:24.363197002Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: ⠀⠀⠸⠀⣾⠏⣸⣷⠂⣠⣤⠀⠘⢁⣴⣾⣿⣿⣿⡆⠘⣿⣿⣿⣿⣿⣿⠀⠀⠀⠀
+2026-03-17T16:07:24.363198000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: ⠀⠀⠀⠀⠛⠀⣿⡟⠀⢻⣿⡄⠸⣿⣿⣿⣿⣿⣿⣿⡀⠘⣿⣿⣿⣿⠟⠀⠀⠀⠀
+2026-03-17T16:07:24.363198001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: ⠀⠀⠀⠀⠀⠀⣿⠇⠀⠀⢻⡿⠀⠈⠻⣿⣿⣿⣿⣿⡇⠀⢹⣿⠿⠋⠀⠀⠀⠀⠀
+2026-03-17T16:07:24.363199000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: ⠀⠀⠀⠀⠀⠀⠋⠀⠀⠀⡘⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠁⠀⠀⠀⠀⠀⠀⠀
+2026-03-17T16:07:24.363199001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: 
+2026-03-17T16:07:24.363199002Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: =================================================================
+2026-03-17T16:07:24.363199003Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode:  SYSTEM SPECIFICATION
+2026-03-17T16:07:24.363200000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: =================================================================
+2026-03-17T16:07:24.363200001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: CPU architecture: Apple M1
+2026-03-17T16:07:24.363201000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: CPU(s): 8 @ 3204 MHz
+2026-03-17T16:07:24.363203000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: OS: kernel-24.1.0 macOS 15.1.1 Sequoia
+2026-03-17T16:07:24.363252000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: =================================================================
+2026-03-17T16:07:24.363253000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode:  MEMORY USAGE
+2026-03-17T16:07:24.363253001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: =================================================================
+2026-03-17T16:07:24.363345000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: RAM-Total: 8.00 GiB
+2026-03-17T16:07:24.363347000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: RAM-Used: 6.28 GiB (78.52%)
+2026-03-17T16:07:24.363348000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: RAM-Avail: 1.72 GiB (21.48%)
+2026-03-17T16:07:24.363350000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: Swap-Total: 11.00 GiB
+2026-03-17T16:07:24.363351000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: Swap-Used: 9.61 GiB (87.37%)
+2026-03-17T16:07:24.363351001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: Swap-Avail: 1.39 GiB (12.63%)
+2026-03-17T16:07:24.363421000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: =================================================================
+2026-03-17T16:07:24.363423000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode:  IDENTIFIERS
+2026-03-17T16:07:24.363423001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: =================================================================
+2026-03-17T16:07:24.363425000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: trader_id: 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5
+2026-03-17T16:07:24.363426000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: machine_id: abdulmaleks-macbook-pro.tailc98765.ts.net
+2026-03-17T16:07:24.363427000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: instance_id: 8631f1bf-a3df-40ef-9996-ddd89e5c34e9
+2026-03-17T16:07:24.363428000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: PID: 33234
+2026-03-17T16:07:24.363428001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: =================================================================
+2026-03-17T16:07:24.363429000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode:  VERSIONING
+2026-03-17T16:07:24.363429001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: =================================================================
+2026-03-17T16:07:24.363785000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: nautilus_trader: 1.222.0
+2026-03-17T16:07:24.363973000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: python: 3.12.4
+2026-03-17T16:07:24.363980000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: numpy: 2.4.1
+2026-03-17T16:07:24.363984000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: pandas: 2.3.3
+2026-03-17T16:07:24.363988000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: msgspec: 0.20.0
+2026-03-17T16:07:24.363991000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: pyarrow: 23.0.0
+2026-03-17T16:07:24.363992000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: pytz: 2025.2
+2026-03-17T16:07:24.363995000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: uvloop: 0.22.1
+2026-03-17T16:07:24.363995001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: =================================================================
+2026-03-17T16:07:24.364461000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: Building system kernel
+2026-03-17T16:07:24.365236000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.MessageBus: config.database=None
+2026-03-17T16:07:24.365238000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.MessageBus: config.encoding='msgpack'
+2026-03-17T16:07:24.365239000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.MessageBus: config.timestamps_as_iso8601=False
+2026-03-17T16:07:24.365240000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.MessageBus: config.buffer_interval_ms=None
+2026-03-17T16:07:24.365240001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.MessageBus: config.autotrim_mins=None
+2026-03-17T16:07:24.365241000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.MessageBus: config.use_trader_prefix=True
+2026-03-17T16:07:24.365242000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.MessageBus: config.use_trader_id=True
+2026-03-17T16:07:24.365242001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.MessageBus: config.use_instance_id=False
+2026-03-17T16:07:24.365244000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.MessageBus: config.streams_prefix='stream'
+2026-03-17T16:07:24.365245000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.MessageBus: config.types_filter=None
+2026-03-17T16:07:24.365406000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.Cache: READY
+2026-03-17T16:07:24.368708000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: READY
+2026-03-17T16:07:24.369573000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: config.graceful_shutdown_on_exception=False
+2026-03-17T16:07:24.370208000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.RiskEngine: READY
+2026-03-17T16:07:24.372450000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.RiskEngine: TradingState is ACTIVE
+2026-03-17T16:07:24.372548000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.Throttler-ORDER_SUBMIT_THROTTLER: READY
+2026-03-17T16:07:24.372669000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.RiskEngine: Set MAX_ORDER_SUBMIT_RATE: 100/00:00:01
+2026-03-17T16:07:24.372696000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.Throttler-ORDER_MODIFY_THROTTLER: READY
+2026-03-17T16:07:24.372707000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.RiskEngine: Set MAX_ORDER_MODIFY_RATE: 100/00:00:01
+2026-03-17T16:07:24.372754000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.RiskEngine: config.graceful_shutdown_on_exception=False
+2026-03-17T16:07:24.373063000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: READY
+2026-03-17T16:07:24.373127000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.snapshot_orders=False
+2026-03-17T16:07:24.373130000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.snapshot_positions=False
+2026-03-17T16:07:24.373131000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.snapshot_positions_interval_secs=None
+2026-03-17T16:07:24.373132000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.allow_overfills=False
+2026-03-17T16:07:24.373175000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.reconciliation=True
+2026-03-17T16:07:24.373178000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.reconciliation_lookback_mins=None
+2026-03-17T16:07:24.373179000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.reconciliation_instrument_ids=None
+2026-03-17T16:07:24.373180000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.filter_unclaimed_external_orders=False
+2026-03-17T16:07:24.373181000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.filter_position_reports=False
+2026-03-17T16:07:24.373181001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.filtered_client_order_ids=None
+2026-03-17T16:07:24.373182000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.inflight_check_interval_ms=2000
+2026-03-17T16:07:24.373183000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.inflight_check_threshold_ms=5000
+2026-03-17T16:07:24.373183001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.inflight_check_retries=5
+2026-03-17T16:07:24.373184000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.own_books_audit_interval_secs=None
+2026-03-17T16:07:24.373185000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.open_check_interval_secs=None
+2026-03-17T16:07:24.373185001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.open_check_open_only=True
+2026-03-17T16:07:24.373186000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.open_check_lookback_mins=60
+2026-03-17T16:07:24.373187000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.open_check_threshold_ms=5000
+2026-03-17T16:07:24.373188000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.open_check_missing_retries=5
+2026-03-17T16:07:24.373188001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.max_single_order_queries_per_cycle=10
+2026-03-17T16:07:24.373189000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.single_order_query_delay_ms=100
+2026-03-17T16:07:24.373190000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.position_check_interval_secs=None
+2026-03-17T16:07:24.373190001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.position_check_lookback_mins=60
+2026-03-17T16:07:24.373191000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.position_check_threshold_ms=5000
+2026-03-17T16:07:24.373193000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.reconciliation_startup_delay_secs=10.0
+2026-03-17T16:07:24.373194000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.purge_closed_orders_interval_mins=None
+2026-03-17T16:07:24.373194001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.purge_closed_orders_buffer_mins=None
+2026-03-17T16:07:24.373195000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.purge_closed_positions_interval_mins=None
+2026-03-17T16:07:24.373196000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.purge_closed_positions_buffer_mins=None
+2026-03-17T16:07:24.373196001Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.purge_account_events_interval_mins=None
+2026-03-17T16:07:24.373196002Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.purge_account_events_lookback_mins=None
+2026-03-17T16:07:24.373197000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.purge_from_database=False
+2026-03-17T16:07:24.373198000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: config.graceful_shutdown_on_exception=False
+2026-03-17T16:07:24.374184000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.Cache: Cached 0 general objects from database
+2026-03-17T16:07:24.374191000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.Cache: Cached 0 currencies from database
+2026-03-17T16:07:24.374193000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.Cache: Cached 0 instruments from database
+2026-03-17T16:07:24.374195000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.Cache: Cached 0 accounts from database
+2026-03-17T16:07:24.374196000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.Cache: Cached 0 orders from database
+2026-03-17T16:07:24.374213000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.Cache: Cached 0 order lists from database
+2026-03-17T16:07:24.374216000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.Cache: Cached 0 positions from database
+2026-03-17T16:07:24.374238000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.Cache: Checking data integrity
+2026-03-17T16:07:24.374404000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.Cache: Integrity check passed in 46μs
+2026-03-17T16:07:24.374728000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: Loaded cache in 1ms
+2026-03-17T16:07:24.374964000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.OrderEmulator: READY
+2026-03-17T16:07:24.375317000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.11307df2-e366-4e35-9bc4-f0e2ccb7a3b5: READY
+2026-03-17T16:07:24.375348000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: Initialized in 20ms
+2026-03-17T16:07:24.375363000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: has_cache_backing=False
+2026-03-17T16:07:24.375365000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: has_msgbus_backing=False
+2026-03-17T16:07:24.378030000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.PolymarketWSSActor: READY
+2026-03-17T16:07:24.378063000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.11307df2-e366-4e35-9bc4-f0e2ccb7a3b5: Registered Component PolymarketWSSActor
+2026-03-17T16:07:25.210152000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: Building data client for BINANCE
+2026-03-17T16:07:25.214682000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.BinanceFuturesInstrumentProvider: READY
+2026-03-17T16:07:25.216466000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: READY
+2026-03-17T16:07:25.216553000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: Key type: HMAC
+2026-03-17T16:07:25.216555000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: Account type: USDT_FUTURES
+2026-03-17T16:07:25.216556000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: config.update_instruments_interval_mins=60
+2026-03-17T16:07:25.216560000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: config.use_agg_trade_ticks=False
+2026-03-17T16:07:25.216573000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: Base url HTTP https://fapi.binance.com
+2026-03-17T16:07:25.216575000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: Base url WebSocket wss://fstream.binance.com
+2026-03-17T16:07:25.217121000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: Registered BINANCE
+2026-03-17T16:07:25.217130000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: Building execution client for POLYMARKET
+2026-03-17T16:07:25.217135000Z [ERROR] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: No `LiveExecClientFactory` registered for POLYMARKET
+2026-03-17T16:07:25.217340000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: READY
+2026-03-17T16:07:25.217435000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: Registered OMS.UNSPECIFIED for Strategy V3-000
+2026-03-17T16:07:25.217438000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.11307df2-e366-4e35-9bc4-f0e2ccb7a3b5: Registered Strategy V3-000
+2026-03-17T16:07:25.217677000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: STARTING
+2026-03-17T16:07:25.217735000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: RUNNING
+2026-03-17T16:07:25.217894000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: RUNNING
+2026-03-17T16:07:25.218180000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.RiskEngine: RUNNING
+2026-03-17T16:07:25.218207000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: Started reconciliation task
+2026-03-17T16:07:25.218214000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: RUNNING
+2026-03-17T16:07:25.218217000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: Connecting all clients...
+2026-03-17T16:07:25.218219000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: Connecting...
+2026-03-17T16:07:25.218231000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: No clients to connect
+2026-03-17T16:07:25.218236000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: Awaiting engine connections and initializations (120.0s timeout)...
+2026-03-17T16:07:25.218570000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: Starting continuous reconciliation with intervals: inflight=2000ms, consistency=Nones, position=Nones
+2026-03-17T16:07:25.218574000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: Awaiting startup reconciliation completion before starting continuous checks
+2026-03-17T16:07:25.218581000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.BinanceFuturesInstrumentProvider: Initializing instruments...
+2026-03-17T16:07:25.218596000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.BinanceFuturesInstrumentProvider: Loading instruments: BTCUSDT-PERP.BINANCE...
+2026-03-17T16:07:26.936250000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.BinanceFuturesInstrumentProvider: Loaded 1 instruments
+2026-03-17T16:07:26.936284000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.BinanceFuturesInstrumentProvider: Initialized instruments
+2026-03-17T16:07:26.936937000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: Connected
+2026-03-17T16:07:26.937057000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: Awaiting execution state reconciliation (30.0s timeout)...
+2026-03-17T16:07:26.937082000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: Execution state reconciled
+2026-03-17T16:07:26.937138000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.OrderEmulator: No emulated orders to reactivate
+2026-03-17T16:07:26.937179000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.OrderEmulator: RUNNING
+2026-03-17T16:07:26.937897000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.Portfolio: Initialized 0 open orders
+2026-03-17T16:07:26.937902000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.Portfolio: Initialized 0 open positions
+2026-03-17T16:07:26.937905000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: Awaiting portfolio initialization (10.0s timeout)...
+2026-03-17T16:07:26.938461000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: Startup reconciliation completed
+2026-03-17T16:07:26.938465000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: Applying post-reconciliation startup delay (10.0s)
+2026-03-17T16:07:26.938481000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: Portfolio initialized
+2026-03-17T16:07:26.938551000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.PolymarketWSSActor: PolymarketWSSActor started for assets: ['31965313024395682529833301179945050561910781889239871925402314594067548889791', '47772589523949831423762554597271697031526862881964213112784559454634215679909']
+2026-03-17T16:07:26.938563000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.PolymarketWSSActor: RUNNING
+2026-03-17T16:07:26.938604000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: self.config.oms_type=None
+2026-03-17T16:07:26.938611000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: self.config.external_order_claims=None
+2026-03-17T16:07:26.938613000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: self.config.manage_gtd_expiry=False
+2026-03-17T16:07:26.938639000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: Set ClientOrderIdGenerator client_order_id count to 0
+2026-03-17T16:07:26.938641000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: Set ClientOrderIdGenerator order_list_id count to 0
+2026-03-17T16:07:26.938649000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SignalGenerationStrategy starting...
+2026-03-17T16:07:26.943427000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: [CMD]--> SubscribeOrderBook(instrument_id=BTCUSDT-PERP.BINANCE, data_type=OrderBookDelta{'instrument_id': InstrumentId('BTCUSDT-PERP.BINANCE')}, book_type=2, depth=10, managed=True, interval_ms=1000, client_id=None, venue=BINANCE)
+2026-03-17T16:07:26.943503000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: [CMD]--> SubscribeTradeTicks(instrument_id=BTCUSDT-PERP.BINANCE, client_id=None, venue=BINANCE)
+2026-03-17T16:07:26.945972000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: [CMD]--> SubscribeBars(bar_type=BTCUSDT-PERP.BINANCE-1-MINUTE-LAST-EXTERNAL, client_id=None, venue=BINANCE)
+2026-03-17T16:07:27.067539000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: MARKET WINDOW: Bitcoin Up or Down - March 17, 12:05PM-12:10PM ET | YES=31965313024395682529... | active=True
+2026-03-17T16:07:27.067573000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: Paper trading active | balance=$50.00 | Polymarket: CONNECTED
+2026-03-17T16:07:27.067958000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: [CMD]--> SubscribeData(client_id=None, venue=BINANCE, data_type=BinanceFuturesMarkPriceUpdate{'instrument_id': InstrumentId('BTCUSDT-PERP.BINANCE')}, params={'update_catalog': False})
+2026-03-17T16:07:27.068879000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: started with EMA-smoothed signals
+2026-03-17T16:07:27.068927000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: RUNNING
+2026-03-17T16:07:27.068939000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.11307df2-e366-4e35-9bc4-f0e2ccb7a3b5: RUNNING
+2026-03-17T16:07:27.068953000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: RUNNING
+2026-03-17T16:07:27.309628000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.PolymarketWSSActor: Subscribed to assets: ['31965313024395682529833301179945050561910781889239871925402314594067548889791', '47772589523949831423762554597271697031526862881964213112784559454634215679909']
+2026-03-17T16:07:27.421690000Z [ERROR] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.PolymarketWSSActor: Polymarket WSS Error: 'nautilus_trader.common.component.LiveClock' object has no attribute 'schedule_interval'
+2026-03-17T16:07:27.896103000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.BinanceWebSocketClient: ws-client 0: Connected to wss://fstream.binance.com
+2026-03-17T16:07:27.896150000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: OrderBook snapshot rebuild for BTCUSDT-PERP.BINANCE @ depth 10 starting
+2026-03-17T16:07:27.900184000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: Subscribed BTCUSDT-PERP.BINANCE trades
+2026-03-17T16:07:27.900208000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: Subscribed BTCUSDT-PERP.BINANCE-1-MINUTE-LAST-EXTERNAL bars
+2026-03-17T16:07:27.900270000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: Subscribed BinanceFuturesMarkPriceUpdate{'instrument_id': InstrumentId('BTCUSDT-PERP.BINANCE')}
+2026-03-17T16:07:28.136988000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: OrderBook snapshot rebuild for BTCUSDT-PERP.BINANCE completed
+2026-03-17T16:07:28.137230000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: Subscribed BTCUSDT-PERP.BINANCE order book deltas; depth=10
+2026-03-17T16:07:28.195316000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Proactively initialized strike K=73985.10 for Up/Down market
+2026-03-17T16:07:29.245195000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=-0.3322 | OBI_ema=-0.2238 CVD_ema=-0.9707 MOM_ema=+0.0000 LTB=+0.0000 | K=73985.10 S=73976.40 | thr=0.20 dir=NO pass=True
+2026-03-17T16:07:29.245347000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.3322 | FV=0.7047 Mkt=0.99 | adj_edge=+0.2441 | src=REST
+2026-03-17T16:07:29.245469000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:30.071715000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2906 | FV=0.7052 Mkt=0.99 | adj_edge=+0.2436 | src=REST
+2026-03-17T16:07:30.072853000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:31.142921000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.3569 | FV=0.9535 Mkt=0.99 | adj_edge=-0.0047 | src=REST
+2026-03-17T16:07:31.143668000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:32.070150000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.4199 | FV=0.9895 Mkt=0.99 | adj_edge=-0.0408 | src=REST
+2026-03-17T16:07:32.070444000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:33.150269000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.3141 | FV=0.9900 Mkt=0.99 | adj_edge=-0.0412 | src=REST
+2026-03-17T16:07:33.150404000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:34.000698000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.3951 | FV=0.9973 Mkt=0.99 | adj_edge=-0.0339 | src=REST
+2026-03-17T16:07:34.000961000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:35.160879000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.3838 | FV=0.9975 Mkt=0.99 | adj_edge=-0.0338 | src=REST
+2026-03-17T16:07:35.161274000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:36.074128000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.4671 | FV=0.9975 Mkt=0.99 | adj_edge=-0.0338 | src=REST
+2026-03-17T16:07:36.074626000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:37.147505000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.3946 | FV=0.9999 Mkt=0.99 | adj_edge=-0.0314 | src=REST
+2026-03-17T16:07:37.148060000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:38.073289000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.4113 | FV=0.9999 Mkt=0.99 | adj_edge=-0.0313 | src=REST
+2026-03-17T16:07:38.074207000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:39.144551000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.3473 | FV=0.9999 Mkt=0.99 | adj_edge=-0.0313 | src=REST
+2026-03-17T16:07:39.144718000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:40.002071000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2633 | FV=0.9999 Mkt=0.99 | adj_edge=-0.0313 | src=REST
+2026-03-17T16:07:40.002401000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:41.139474000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2036 | FV=0.9998 Mkt=0.99 | adj_edge=-0.0314 | src=REST
+2026-03-17T16:07:41.139773000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:42.165279000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2026 | FV=0.9998 Mkt=0.99 | adj_edge=-0.0314 | src=REST
+2026-03-17T16:07:42.166338000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:43.074263000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2150 | FV=0.9980 Mkt=0.99 | adj_edge=-0.0333 | src=REST
+2026-03-17T16:07:43.074887000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:44.140573000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.3837 | FV=0.9901 Mkt=0.99 | adj_edge=-0.0411 | src=REST
+2026-03-17T16:07:44.141625000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:45.148328000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.3109 | FV=0.9904 Mkt=0.99 | adj_edge=-0.0409 | src=REST
+2026-03-17T16:07:45.149275000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:46.005702000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2299 | FV=0.9904 Mkt=0.99 | adj_edge=-0.0408 | src=REST
+2026-03-17T16:07:46.006274000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:07:57.110068000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=73976.00 from spot
+2026-03-17T16:08:00.001195000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=-0.0676 | OBI_ema=-0.0163 CVD_ema=-0.2794 MOM_ema=+0.0101 LTB=+0.0416 | K=73976.00 S=73979.30 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:08:26.153791000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL YES | score=+0.2007 | FV=0.9999 Mkt=0.99 | adj_edge=-0.0314 | src=REST
+2026-03-17T16:08:26.154286000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:08:27.093157000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=74023.60 from spot
+2026-03-17T16:08:30.076943000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=-0.0017 | OBI_ema=-0.0592 CVD_ema=+0.0479 MOM_ema=+0.0062 LTB=+0.0565 | K=74023.60 S=74011.20 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:08:57.150515000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=74035.00 from spot
+2026-03-17T16:09:00.094690000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=+0.0622 | OBI_ema=-0.0652 CVD_ema=+0.2136 MOM_ema=-0.0096 LTB=+0.2488 | K=74035.00 S=74034.60 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:09:27.207804000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=73994.40 from spot
+2026-03-17T16:09:30.068441000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:09:31.132314000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=+0.1454 | OBI_ema=+0.1566 CVD_ema=+0.3406 MOM_ema=-0.0155 LTB=+0.0093 | K=73994.40 S=74017.20 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:09:32.134244000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:09:40.141825000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:09:41.142180000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:09:43.148911000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:09:45.148252000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:09:49.143417000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:09:57.110470000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=74055.30 from spot
+2026-03-17T16:10:01.150567000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=+0.1121 | OBI_ema=+0.0644 CVD_ema=+0.3448 MOM_ema=-0.0019 LTB=+0.0037 | K=74055.30 S=74050.10 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:10:10.141102000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL YES | score=+0.2316 | FV=0.0006 Mkt=0.00 | adj_edge=-0.0394 | src=SYNTH
+2026-03-17T16:10:10.142888000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Edge -0.0394 insufficient
+2026-03-17T16:10:15.157530000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL YES | score=+0.2391 | FV=0.0001 Mkt=0.00 | adj_edge=-0.0399 | src=SYNTH
+2026-03-17T16:10:15.157838000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Edge -0.0399 insufficient
+2026-03-17T16:10:16.000355000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL YES | score=+0.2029 | FV=0.0001 Mkt=0.00 | adj_edge=-0.0399 | src=SYNTH
+2026-03-17T16:10:16.000541000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Edge -0.0399 insufficient
+2026-03-17T16:10:26.189413000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL YES | score=+0.2313 | FV=0.0052 Mkt=0.01 | adj_edge=-0.0365 | src=SYNTH
+2026-03-17T16:10:26.189941000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Edge -0.0365 insufficient
+2026-03-17T16:10:27.108612000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: MARKET WINDOW: Bitcoin Up or Down - March 17, 12:10PM-12:15PM ET | YES=79771294591482936426... | active=True
+2026-03-17T16:10:27.108682000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=74048.70 from spot
+2026-03-17T16:10:27.108984000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.PolymarketWSSActor: Updating Polymarket WSS subscription: ['79771294591482936426391870901097180885876134588273584372086085326241291230785', '109914177519639951057046992157424028147137170505343038572269657924432724575951']
+2026-03-17T16:10:28.001197000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL YES | score=+0.2499 | FV=0.5008 Mkt=0.99 | adj_edge=+0.4479 | src=REST
+2026-03-17T16:10:28.001836000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:10:31.180180000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=+0.0982 | OBI_ema=+0.1102 CVD_ema=+0.1738 MOM_ema=+0.0453 LTB=-0.0044 | K=74048.70 S=74037.90 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:10:32.207011000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL YES | score=+0.2219 | FV=0.3970 Mkt=0.99 | adj_edge=+0.5517 | src=REST
+2026-03-17T16:10:32.207371000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:10:57.088433000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=74051.10 from spot
+2026-03-17T16:11:02.000423000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=+0.0740 | OBI_ema=+0.0854 CVD_ema=+0.1746 MOM_ema=-0.0030 LTB=-0.0203 | K=74051.10 S=74059.00 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:11:03.283711000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL YES | score=+0.2045 | FV=0.4999 Mkt=0.99 | adj_edge=+0.4489 | src=REST
+2026-03-17T16:11:03.283841000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:11:04.000742000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL YES | score=+0.2026 | FV=0.4989 Mkt=0.99 | adj_edge=+0.4498 | src=REST
+2026-03-17T16:11:04.001132000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:11:08.081807000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL YES | score=+0.2053 | FV=0.7910 Mkt=0.99 | adj_edge=+0.1578 | src=REST
+2026-03-17T16:11:08.082140000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:11:27.091306000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=74110.70 from spot
+2026-03-17T16:11:28.000680000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL YES | score=+0.2435 | FV=0.5647 Mkt=0.99 | adj_edge=+0.3841 | src=REST
+2026-03-17T16:11:28.000933000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:11:30.998484000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL YES | score=+0.2677 | FV=0.5124 Mkt=0.99 | adj_edge=+0.4364 | src=REST
+2026-03-17T16:11:30.998571000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:11:32.139732000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=+0.1097 | OBI_ema=-0.0105 CVD_ema=+0.4740 MOM_ema=-0.0001 LTB=-0.0290 | K=74110.70 S=74104.20 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:11:36.146899000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL YES | score=+0.2639 | FV=0.4328 Mkt=0.99 | adj_edge=+0.5160 | src=REST
+2026-03-17T16:11:36.147488000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:11:57.236205000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=74089.10 from spot
+2026-03-17T16:12:02.141535000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=+0.1329 | OBI_ema=-0.1029 CVD_ema=+0.5602 MOM_ema=-0.0317 LTB=+0.2521 | K=74089.10 S=74089.40 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:12:27.083857000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=74062.60 from spot
+2026-03-17T16:12:27.085787000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: 
+============================================================
+  PAPER TRADING SCOREBOARD (Polymarket Synced)
+============================================================
+  Balance:      $50.00 (started: $50.00)
+  ROI:          +0.0%
+  Total PnL:    $+0.00
+  Record:       0W - 0L
+  Win Rate:     0.0%
+  Pending:      0
+============================================================
+2026-03-17T16:12:33.136419000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=+0.0375 | OBI_ema=-0.1372 CVD_ema=+0.2872 MOM_ema=-0.1222 LTB=+0.2503 | K=74062.60 S=74043.30 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:12:57.057124000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=73987.20 from spot
+2026-03-17T16:13:03.149325000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=-0.1225 | OBI_ema=-0.1169 CVD_ema=-0.3008 MOM_ema=+0.0082 LTB=-0.0165 | K=73987.20 S=73982.60 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:13:10.140736000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2309 | FV=0.5500 Mkt=0.99 | adj_edge=+0.3988 | src=REST
+2026-03-17T16:13:10.140961000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:13:11.139342000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2532 | FV=0.5507 Mkt=0.99 | adj_edge=+0.3980 | src=REST
+2026-03-17T16:13:11.139567000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:13:11.999704000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2586 | FV=0.5509 Mkt=0.99 | adj_edge=+0.3978 | src=REST
+2026-03-17T16:13:11.999916000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:13:13.155095000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.3141 | FV=0.5512 Mkt=0.99 | adj_edge=+0.3976 | src=REST
+2026-03-17T16:13:13.155354000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:13:14.067677000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2766 | FV=0.5514 Mkt=0.99 | adj_edge=+0.3974 | src=REST
+2026-03-17T16:13:14.069017000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:13:15.147886000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2517 | FV=0.5516 Mkt=0.99 | adj_edge=+0.3971 | src=REST
+2026-03-17T16:13:15.148889000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:13:15.999631000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2009 | FV=0.5519 Mkt=0.99 | adj_edge=+0.3969 | src=REST
+2026-03-17T16:13:15.999903000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:13:17.135271000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2452 | FV=0.5516 Mkt=0.99 | adj_edge=+0.3971 | src=REST
+2026-03-17T16:13:17.135486000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:13:21.013219000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2225 | FV=0.2261 Mkt=0.99 | adj_edge=+0.7227 | src=REST
+2026-03-17T16:13:21.014207000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:13:26.980170000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=74050.10 from spot
+2026-03-17T16:13:34.032863000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=+0.0116 | OBI_ema=+0.0517 CVD_ema=-0.2447 MOM_ema=-0.0078 LTB=+0.8624 | K=74050.10 S=74041.00 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:13:56.968429000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=74016.40 from spot
+2026-03-17T16:14:05.016289000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=+0.0605 | OBI_ema=+0.0801 CVD_ema=+0.2096 MOM_ema=-0.0942 LTB=-0.0021 | K=74016.40 S=73992.20 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:14:27.066671000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=73965.30 from spot
+2026-03-17T16:14:27.869779000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2233 | FV=0.5093 Mkt=0.99 | adj_edge=+0.4395 | src=REST
+2026-03-17T16:14:27.870067000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:14:31.041511000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:14:36.028793000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=-0.1380 | OBI_ema=-0.2248 CVD_ema=-0.1526 MOM_ema=-0.0388 LTB=-0.0017 | K=73965.30 S=73925.10 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:14:37.941639000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:14:54.877728000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:14:56.005055000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:14:56.993445000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=73928.20 from spot
+2026-03-17T16:14:57.143493000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:14:57.870444000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:14:59.000593000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:14:59.869254000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)
+2026-03-17T16:15:01.022385000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2422 | FV=0.2658 Mkt=0.27 | adj_edge=-0.0606 | src=SYNTH
+2026-03-17T16:15:01.022527000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Edge -0.0606 insufficient
+2026-03-17T16:15:05.006654000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2076 | FV=0.9562 Mkt=0.96 | adj_edge=-0.0410 | src=SYNTH
+2026-03-17T16:15:05.007584000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Edge -0.0410 insufficient
+2026-03-17T16:15:07.014642000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=-0.2706 | OBI_ema=-0.2404 CVD_ema=-0.4685 MOM_ema=-0.0330 LTB=-0.1369 | K=73928.20 S=73921.40 | thr=0.20 dir=NO pass=True
+2026-03-17T16:15:07.015353000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2706 | FV=0.8123 Mkt=0.81 | adj_edge=-0.0571 | src=SYNTH
+2026-03-17T16:15:07.016393000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Edge -0.0571 insufficient
+2026-03-17T16:15:09.018352000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2984 | FV=0.9931 Mkt=0.99 | adj_edge=-0.0381 | src=SYNTH
+2026-03-17T16:15:09.018638000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:15:09.943415000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2724 | FV=0.9484 Mkt=0.95 | adj_edge=-0.0444 | src=SYNTH
+2026-03-17T16:15:09.943660000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Edge -0.0444 insufficient
+2026-03-17T16:15:21.037787000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2245 | FV=0.0191 Mkt=0.02 | adj_edge=-0.0416 | src=SYNTH
+2026-03-17T16:15:21.042439000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Edge -0.0416 insufficient
+2026-03-17T16:15:26.961733000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: MARKET WINDOW: Bitcoin Up or Down - March 17, 12:15PM-12:20PM ET | YES=67932137928901213620... | active=True
+2026-03-17T16:15:26.961793000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=73971.50 from spot
+2026-03-17T16:15:26.962103000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.PolymarketWSSActor: Updating Polymarket WSS subscription: ['67932137928901213620189553360443044000499787532114259770023764007536742367574', '30946871295478113073049907876728695107080936125372913083091064344264541379294']
+2026-03-17T16:15:37.057344000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=+0.0093 | OBI_ema=+0.2663 CVD_ema=-0.3981 MOM_ema=-0.0020 LTB=+0.0135 | K=73971.50 S=74005.10 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:15:49.006371000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SIGNAL NO | score=-0.2167 | FV=0.5724 Mkt=0.99 | adj_edge=+0.3763 | src=REST
+2026-03-17T16:15:49.007103000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SKIP | Price 0.99 too high
+2026-03-17T16:15:56.948289000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=73947.70 from spot
+2026-03-17T16:16:08.050733000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=+0.0994 | OBI_ema=+0.1896 CVD_ema=-0.2221 MOM_ema=-0.0171 LTB=+0.5279 | K=73947.70 S=73989.60 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:16:26.973389000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=74031.00 from spot
+2026-03-17T16:16:39.015153000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=+0.1808 | OBI_ema=+0.1343 CVD_ema=-0.0296 MOM_ema=-0.0038 LTB=+0.8574 | K=74031.00 S=74032.90 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:16:56.970057000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: V3 Strategy: Up/Down market detected, initializing strike K=74048.80 from spot
+2026-03-17T16:17:09.864806000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: DIAG | score=-0.1639 | OBI_ema=-0.1792 CVD_ema=-0.0301 MOM_ema=-0.0001 LTB=-0.5647 | K=74048.80 S=74071.10 | thr=0.20 dir=FLAT pass=False
+2026-03-17T16:17:25.077843000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: STOPPING
+2026-03-17T16:17:25.082287000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.PolymarketWSSActor: PolymarketWSSActor stopped.
+2026-03-17T16:17:25.082734000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.PolymarketWSSActor: Canceling executor tasks
+2026-03-17T16:17:25.089214000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.PolymarketWSSActor: STOPPED
+2026-03-17T16:17:25.091681000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: 
+============================================================
+  PAPER TRADING SCOREBOARD (Polymarket Synced)
+============================================================
+  Balance:      $50.00 (started: $50.00)
+  ROI:          +0.0%
+  Total PnL:    $+0.00
+  Record:       0W - 0L
+  Win Rate:     0.0%
+  Pending:      0
+============================================================
+2026-03-17T16:17:25.091872000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: SignalGenerationStrategy stopped.
+2026-03-17T16:17:25.094270000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: Canceled Timer(name=dashboard_heartbeat)
+2026-03-17T16:17:25.094276000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: Canceled Timer(name=settle_predictions)
+2026-03-17T16:17:25.094277000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: Canceling executor tasks
+2026-03-17T16:17:25.094585000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.V3-PROD-001: STOPPED
+2026-03-17T16:17:25.094877000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.11307df2-e366-4e35-9bc4-f0e2ccb7a3b5: STOPPED
+2026-03-17T16:17:25.096200000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: Awaiting post stop (10.0s timeout)...
+2026-03-17T16:17:35.106277000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: STOPPED
+2026-03-17T16:17:35.107307000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: Disconnecting all clients...
+2026-03-17T16:17:35.107728000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: Disconnecting...
+2026-03-17T16:17:35.108067000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: No clients to disconnect
+2026-03-17T16:17:35.108152000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: Awaiting engine disconnections (10.0s timeout)...
+2026-03-17T16:17:35.240013000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.BinanceWebSocketClient: Disconnected all clients from wss://fstream.binance.com
+2026-03-17T16:17:35.240745000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: Disconnected
+2026-03-17T16:17:35.241650000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: STOPPED
+2026-03-17T16:17:35.243170000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.RiskEngine: STOPPED
+2026-03-17T16:17:35.243818000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: STOPPED
+2026-03-17T16:17:35.244477000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.OrderEmulator: Canceled Timer(name=OrderBook|BTCUSDT-PERP.BINANCE|1000)
+2026-03-17T16:17:35.244646000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.OrderEmulator: STOPPED
+2026-03-17T16:17:35.244676000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: STOPPED
+2026-03-17T16:17:35.245132000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: DataCommand message queue canceled
+2026-03-17T16:17:35.245289000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: DataCommand message queue stopped with 1 message(s) on queue
+2026-03-17T16:17:35.246550000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: DataResponse message queue canceled
+2026-03-17T16:17:35.246553000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: DataResponse message queue stopped with 1 message(s) on queue
+2026-03-17T16:17:35.246557000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: RequestData message queue canceled
+2026-03-17T16:17:35.246558000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: RequestData message queue stopped with 1 message(s) on queue
+2026-03-17T16:17:35.246561000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: Data message queue canceled
+2026-03-17T16:17:35.246562000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: Data message queue stopped with 1 message(s) on queue
+2026-03-17T16:17:35.246580000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.RiskEngine: Canceled task 'run_cmd_queue'
+2026-03-17T16:17:35.246589000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.RiskEngine: Command message queue stopped with 1 message(s) on queue
+2026-03-17T16:17:35.246592000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.RiskEngine: Canceled task 'run_evt_queue'
+2026-03-17T16:17:35.246593000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.RiskEngine: Event message queue stopped with 1 message(s) on queue
+2026-03-17T16:17:35.246596000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: Canceled task 'run_cmd_queue'
+2026-03-17T16:17:35.246597000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: Command message queue stopped with 1 message(s) on queue
+2026-03-17T16:17:35.246608000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: Canceled task 'run_evt_queue'
+2026-03-17T16:17:35.246610000Z [WARN] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: Event message queue stopped with 1 message(s) on queue
+2026-03-17T16:17:35.246801000Z [ERROR] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.TradingNode: 
+2026-03-17T16:17:35.247488000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataClient-BINANCE: DISPOSED
+2026-03-17T16:17:35.247496000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.DataEngine: DISPOSED
+2026-03-17T16:17:35.247501000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.RiskEngine: DISPOSED
+2026-03-17T16:17:35.247674000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.ExecEngine: DISPOSED
+2026-03-17T16:17:35.248425000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.MessageBus: Closed message bus
+2026-03-17T16:17:35.248773000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.PolymarketWSSActor: DISPOSED
+2026-03-17T16:17:35.249742000Z [INFO] 11307df2-e366-4e35-9bc4-f0e2ccb7a3b5.11307df2-e366-4e35-9bc4-f0e2ccb7a3b5: Cleared actors
