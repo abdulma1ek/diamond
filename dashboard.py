@@ -671,6 +671,11 @@ def render_metrics(state: dict[str, Any], performance: Any, running: bool) -> No
     record = f"{state.get('wins', 0)}W / {state.get('losses', 0)}L / {pending}P"
     engine_status = safe_text((state.get("engine_status") if running else "stale") or "idle")
     skipped = int(state.get("trades_skipped") or 0)
+    risk_status = safe_text(state.get("risk_status") or ("HALTED" if state.get("risk_halted") else "OK"))
+    risk_reason = safe_text(state.get("risk_reason") or "")
+    risk_copy = f"risk {risk_status.lower()}"
+    if risk_reason:
+        risk_copy = f"{risk_copy}: {risk_reason}"
 
     st.markdown(
         f"""
@@ -693,7 +698,7 @@ def render_metrics(state: dict[str, Any], performance: Any, running: bool) -> No
             <div class="metric">
                 <div class="metric-label">Runtime</div>
                 <div class="metric-value">{uptime}</div>
-                <div class="metric-foot">{engine_status} | skipped {skipped}</div>
+                <div class="metric-foot">{engine_status} | {risk_copy} | skipped {skipped}</div>
             </div>
         </div>
         """,
@@ -772,6 +777,9 @@ def render_current_decision(
     direction = safe_text(state.get("signal_direction") or "FLAT")
     score = fmt_signed(state.get("signal_score"), 4)
     threshold = fmt_num(state.get("signal_threshold"), 4)
+    risk_status = safe_text(state.get("risk_status") or ("HALTED" if state.get("risk_halted") else "OK"))
+    risk_reason = safe_text(state.get("risk_reason") or "")
+    risk_copy = risk_status if not risk_reason else f"{risk_status}: {risk_reason}"
 
     st.markdown(
         f"""
@@ -783,6 +791,7 @@ def render_current_decision(
                 <div class="kv"><span>Dir</span><strong>{direction}</strong></div>
                 <div class="kv"><span>Score</span><strong>{score}</strong></div>
                 <div class="kv"><span>Gate</span><strong>{threshold}</strong></div>
+                <div class="kv"><span>Risk</span><strong>{risk_copy}</strong></div>
             </div>
         </div>
         """,
@@ -1311,6 +1320,12 @@ def current_decision_copy(
     if action == "SKIP":
         direction = str(latest_decision.get("direction") or "").upper()
         return f"SKIP {direction}", str(latest_decision.get("reason") or "Gate blocked")
+
+    risk_status = str(state.get("risk_status") or "").upper()
+    risk_reason = str(state.get("risk_reason") or "")
+    if risk_status in {"PAUSED", "HALTED"}:
+        detail = f": {risk_reason}" if risk_reason else ""
+        return f"RISK {risk_status}", f"Trading is blocked{detail}."
 
     direction = str(state.get("signal_direction") or "FLAT").upper()
     score = as_float(state.get("signal_score"))

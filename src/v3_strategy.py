@@ -277,7 +277,8 @@ class V3ProductionStrategy(PaperTradingStrategy):
 
             if self.risk_manager:
                 self.risk_manager.update_heartbeat(tick.ts_event)
-            
+                self._sync_risk_state()
+
             self.le.update_state(self._state)
 
     def on_data(self, data):
@@ -476,6 +477,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
             self._state.market_window_start = self._current_window.start_ts
             self._state.market_window_end = self._current_window.end_ts
         self._state.price_source = self._get_price_source()
+        self._sync_risk_state()
 
         # New fields for V4
         self._state.momentum_ema = self._momentum_ema
@@ -723,11 +725,22 @@ class V3ProductionStrategy(PaperTradingStrategy):
         if self.risk_manager:
             now_ns = self.clock.timestamp_ns()
             if not self.risk_manager.can_trade(now_ns):
+                risk_reason = self._sync_risk_state()
+                risk_status = self._state.risk_status.lower()
+                detail = f": {risk_reason}" if risk_reason else ""
                 reasoning["action"] = "SKIP"
-                reasoning["reason"] = "Risk manager halted"
+                reasoning["reason"] = f"Risk manager {risk_status}{detail}"
+                reasoning["risk_status"] = self._state.risk_status
+                reasoning["risk_reason"] = risk_reason
                 self.trades_skipped += 1
                 self.le.thinking("decision", reasoning)
-                self.le.technical("risk_halt", {"reason": "can_trade() returned False"})
+                self.le.technical(
+                    "risk_block",
+                    {
+                        "status": self._state.risk_status,
+                        "reason": risk_reason,
+                    },
+                )
                 return
 
         # Kelly sizing (capped at MAX_STAKE_FRACTION)
@@ -783,6 +796,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
         if pred:
             if self.risk_manager:
                 self.risk_manager.update_balance(self.paper.equity)
+                self._sync_risk_state()
             self.le.trade(
                 {
                     "event": "open",
@@ -829,7 +843,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
             if strike == 0:
                 strike = self._parse_strike_from_question(self._current_window.question)
 
-            # For Up/Down markets, if we still have no strike, 
+            # For Up/Down markets, if we still have no strike,
             # we initialize K from the latest spot if we are at/near the window start
             if self._is_up_down and strike == 0 and self.latest_spot:
                 strike = float(self.latest_spot)
@@ -894,6 +908,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
 
         if self.risk_manager:
             self.risk_manager.update_balance(self.paper.equity)
+            self._sync_risk_state()
 
         if settled:
             self._sync_paper_state()
@@ -926,6 +941,28 @@ class V3ProductionStrategy(PaperTradingStrategy):
             / self.paper.starting_balance
             * Decimal("100")
         )
+        self._sync_risk_state()
+
+    def _sync_risk_state(self) -> str:
+        """Copy risk-manager block state into the dashboard state."""
+        if not self.risk_manager:
+            self._state.risk_halted = False
+            self._state.risk_status = "DISABLED"
+            self._state.risk_reason = ""
+            return ""
+
+        reason = self.risk_manager.block_reason()
+        if self.risk_manager.is_halted:
+            status = "HALTED"
+        elif self.risk_manager.heartbeat_stale:
+            status = "PAUSED"
+        else:
+            status = "OK"
+
+        self._state.risk_halted = self.risk_manager.is_blocked
+        self._state.risk_status = status
+        self._state.risk_reason = reason
+        return reason
 
     def _get_poly_prices(self) -> tuple[float | None, float | None]:
         """Get Polymarket YES/NO prices as floats (for logging)."""

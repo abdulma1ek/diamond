@@ -24,3 +24,4 @@
 ## Current Focus
 - Diamond is a five-minute BTC Polymarket paper/live trading system.
 - The immediate workflow is dashboard observability, paper-session validation, then strategy refinement from measured paper results.
+- Heartbeat staleness should be treated as a temporary trading pause that recovers on fresh Binance ticks; daily drawdown remains the sticky hard halt.

@@ -95,6 +95,8 @@ class ModelState:
     roi_pct: Decimal = Decimal("0")
     drawdown_pct: Decimal = Decimal("0")
     risk_halted: bool = False
+    risk_status: str = "OK"
+    risk_reason: str = ""
 
     # Performance
     total_trades: int = 0

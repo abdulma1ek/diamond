@@ -3,7 +3,7 @@
 Implements:
   - Daily drawdown hard stop (10% default)
   - Kelly Criterion position sizing (capped at 0.1 ETH)
-  - Heartbeat fail-safe (cancel all if data feed lost)
+  - Heartbeat fail-safe (pause trading while data feed is stale)
 """
 
 import logging
@@ -32,6 +32,8 @@ class RiskManager:
     high_water_mark: Decimal = field(default=Decimal("0"), init=False)
     last_heartbeat_ns: int = field(default=0, init=False)
     is_halted: bool = field(default=False, init=False)
+    halt_reason: str = field(default="", init=False)
+    heartbeat_stale: bool = field(default=False, init=False)
 
     # ── Daily Reset ───────────────────────────────────────────────
 
@@ -41,6 +43,8 @@ class RiskManager:
         self.current_balance = balance
         self.high_water_mark = balance
         self.is_halted = False
+        self.halt_reason = ""
+        self.heartbeat_stale = False
         log.info(f"RiskManager: daily open, balance={balance:.2f}")
 
     # ── Drawdown ──────────────────────────────────────────────────
@@ -60,6 +64,9 @@ class RiskManager:
             ) / self.high_water_mark
             if drawdown >= self.daily_drawdown_limit:
                 self.is_halted = True
+                self.halt_reason = (
+                    f"daily drawdown {drawdown:.2%} >= {self.daily_drawdown_limit:.2%}"
+                )
                 log.critical(
                     f"RiskManager: HALTED — drawdown {drawdown:.2%} >= {self.daily_drawdown_limit:.2%} | "
                     f"high={self.high_water_mark:.2f} current={self.current_balance:.2f}"
@@ -98,6 +105,9 @@ class RiskManager:
     def update_heartbeat(self, ts_ns: int) -> None:
         """Record latest heartbeat timestamp (nanoseconds)."""
         self.last_heartbeat_ns = ts_ns
+        if self.heartbeat_stale:
+            log.info("RiskManager: heartbeat recovered, trading can resume")
+        self.heartbeat_stale = False
 
     def check_heartbeat(self, now_ns: int) -> bool:
         """Check if heartbeat is still alive. Returns False if timed out."""
@@ -106,16 +116,32 @@ class RiskManager:
 
         elapsed = now_ns - self.last_heartbeat_ns
         if elapsed > self.heartbeat_timeout_ns:
-            if not self.is_halted:
-                self.is_halted = True
-                log.critical(
-                    f"RiskManager: HALTED — heartbeat timeout "
+            if not self.heartbeat_stale:
+                self.heartbeat_stale = True
+                log.warning(
+                    f"RiskManager: PAUSED — heartbeat timeout "
                     f"({elapsed / 1_000_000_000:.1f}s > {self.heartbeat_timeout_ns / 1_000_000_000:.1f}s)"
                 )
             return False
+        if self.heartbeat_stale:
+            log.info("RiskManager: heartbeat recovered, trading can resume")
+            self.heartbeat_stale = False
         return True
 
     # ── Gate ───────────────────────────────────────────────────────
+
+    @property
+    def is_blocked(self) -> bool:
+        """True when either a hard halt or transient heartbeat pause blocks trading."""
+        return self.is_halted or self.heartbeat_stale
+
+    def block_reason(self) -> str:
+        """Human-readable reason why trading is currently blocked."""
+        if self.is_halted:
+            return self.halt_reason or "hard halt active"
+        if self.heartbeat_stale:
+            return "heartbeat stale"
+        return ""
 
     def can_trade(self, now_ns: int) -> bool:
         """Single check: is trading currently allowed?"""
