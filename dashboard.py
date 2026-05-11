@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import html
-import time
 from datetime import datetime
 from typing import Any
-from urllib.parse import urlencode
 
+import plotly.graph_objects as go
 import streamlit as st
 
 from src.dashboard_api import (
@@ -46,6 +45,7 @@ CSS = """
     --green: #86f5b2;
     --amber: #ffd66b;
     --red: #ff6d8d;
+    --card-radius: 6px;
 }
 
 .stApp {
@@ -64,12 +64,25 @@ CSS = """
 }
 
 .block-container {
-    padding: 1.2rem 1.8rem 1.4rem;
+    padding: 0.85rem 1.8rem 1.4rem;
     max-width: 1600px;
 }
 
-#MainMenu, footer, header, [data-testid="stDecoration"] {
-    display: none;
+#MainMenu,
+footer,
+header,
+[data-testid="stHeader"],
+[data-testid="stToolbar"],
+[data-testid="stDecoration"],
+[data-testid="stStatusWidget"],
+[data-testid="stAppToolbar"],
+.stDeployButton,
+.stAppToolbar {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    max-height: 0 !important;
 }
 
 [data-testid="stSidebar"] {
@@ -90,6 +103,7 @@ h1, h2, h3, p {
     background: rgba(6, 13, 13, 0.82);
     padding: 0.8rem 1rem;
     margin-bottom: 1rem;
+    border-radius: var(--card-radius);
 }
 
 .brand {
@@ -120,6 +134,8 @@ h1, h2, h3, p {
     font-size: 0.72rem;
     font-weight: 800;
     text-transform: uppercase;
+    text-align: center;
+    white-space: nowrap;
 }
 
 .status.offline {
@@ -139,6 +155,7 @@ h1, h2, h3, p {
     background: var(--panel-soft);
     padding: 0.75rem;
     min-height: 84px;
+    border-radius: var(--card-radius);
 }
 
 .metric-label {
@@ -180,12 +197,13 @@ h1, h2, h3, p {
             transparent 1px,
             transparent 42px
         );
-    min-height: 575px;
+    min-height: 450px;
     padding: 1rem;
     display: grid;
     place-items: center;
     position: relative;
     overflow: hidden;
+    border-radius: var(--card-radius);
 }
 
 .core-wrap::before,
@@ -274,6 +292,7 @@ h1, h2, h3, p {
     background: var(--panel);
     padding: 0.85rem;
     margin-bottom: 0.8rem;
+    border-radius: var(--card-radius);
 }
 
 .panel.highlight {
@@ -296,6 +315,7 @@ h1, h2, h3, p {
     background: rgba(2, 7, 11, 0.62);
     padding: 0.62rem;
     min-height: 70px;
+    border-radius: var(--card-radius);
 }
 
 .feed-cell.wide {
@@ -345,6 +365,7 @@ h1, h2, h3, p {
     background: rgba(8, 18, 18, 0.8);
     padding: 0.78rem;
     margin-bottom: 0.62rem;
+    border-radius: 0 var(--card-radius) var(--card-radius) 0;
 }
 
 .decision.trade {
@@ -364,6 +385,10 @@ h1, h2, h3, p {
     justify-content: space-between;
     align-items: baseline;
     gap: 0.8rem;
+}
+
+.decision-head .status {
+    min-width: 96px;
 }
 
 .decision-title {
@@ -424,6 +449,7 @@ h1, h2, h3, p {
     max-height: 380px;
     overflow: hidden;
     white-space: pre-wrap;
+    border-radius: var(--card-radius);
 }
 
 .bars {
@@ -482,6 +508,37 @@ h1, h2, h3, p {
     background: rgba(2, 5, 5, 0.55);
     padding: 0.85rem;
     font-size: 0.82rem;
+    border-radius: var(--card-radius);
+}
+
+.window-caption {
+    color: var(--muted);
+    font-size: 0.76rem;
+    line-height: 1.4;
+    margin-top: -0.15rem;
+}
+
+.live-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 99px;
+    background: var(--green);
+    box-shadow: 0 0 10px rgba(134, 245, 178, 0.75);
+    margin-right: 0.42rem;
+}
+
+.live-dot.stale {
+    background: var(--amber);
+    box-shadow: 0 0 10px rgba(255, 214, 107, 0.55);
+}
+
+[data-testid="stPlotlyChart"] {
+    border: 1px solid var(--line);
+    background: rgba(2, 8, 12, 0.84);
+    border-radius: var(--card-radius);
+    padding: 0.35rem;
+    margin-bottom: 0.8rem;
 }
 
 .ok {
@@ -535,14 +592,24 @@ def main() -> None:
     st.markdown(CSS, unsafe_allow_html=True)
 
     with st.sidebar:
-        auto_refresh = st.toggle("Auto refresh", value=True)
-        refresh_seconds = st.slider("Interval", 1, 10, 2)
+        live_updates = st.toggle("Live updates", value=True)
+        refresh_seconds = st.slider("Cadence", 0.5, 5.0, 1.0, 0.5)
         decision_limit = st.slider("Decision depth", 10, 80, 35)
 
+    run_every = f"{refresh_seconds}s" if live_updates else None
+
+    @st.fragment(run_every=run_every)
+    def live_dashboard() -> None:
+        render_dashboard(decision_limit)
+
+    live_dashboard()
+
+
+def render_dashboard(decision_limit: int) -> None:
     state = get_model_state()
     running = is_bot_running()
     decisions = list(reversed(get_decisions(limit=decision_limit)))
-    evaluations = get_latest_evaluations(limit=60)
+    evaluations = get_latest_evaluations(limit=420)
     latest_eval = evaluations[-1] if evaluations else {}
     open_trades = list(reversed(get_open_trades()))[:8]
     settlements = list(reversed(get_settlements(limit=8)))
@@ -558,20 +625,16 @@ def main() -> None:
         render_decisions(decisions[:7])
 
     with center:
-        render_core(state, running)
-        render_market_feed(state)
+        render_core(state, latest_eval, running)
+        render_market_feed(state, latest_eval)
         render_signal_strip(evaluations)
 
     with right:
-        render_polymarket_window(state, running)
+        render_polymarket_window(state, evaluations, decisions, running)
         render_signal_factors(state, latest_eval)
         render_terminal(decisions, settlements)
         render_open_trades(open_trades, state, running)
         render_settlements(settlements)
-
-    if auto_refresh:
-        time.sleep(refresh_seconds)
-        st.rerun()
 
 
 def render_topbar(state: dict[str, Any], running: bool) -> None:
@@ -638,7 +701,7 @@ def render_metrics(state: dict[str, Any], performance: Any, running: bool) -> No
     )
 
 
-def render_core(state: dict[str, Any], running: bool) -> None:
+def render_core(state: dict[str, Any], latest_eval: dict[str, Any], running: bool) -> None:
     direction = safe_text(state.get("signal_direction") or "FLAT")
     if not running and not state:
         direction = "IDLE"
@@ -646,9 +709,9 @@ def render_core(state: dict[str, Any], running: bool) -> None:
     threshold = fmt_num(state.get("signal_threshold"), 4)
     source = safe_text(state.get("price_source") or "none")
     time_left = fmt_duration(state.get("time_left_s", 0))
-    fv_yes = fmt_prob(state.get("fair_value_yes"))
-    mkt_yes = fmt_price(state.get("market_yes"))
-    edge_yes = fmt_signed(state.get("edge_yes"), 4)
+    fv_yes = fmt_prob(prefer_value(state.get("fair_value_yes"), latest_eval.get("fv_yes")))
+    mkt_yes = fmt_price(prefer_positive(state.get("market_yes"), latest_eval.get("mkt_yes")))
+    edge_yes = fmt_signed(prefer_value(state.get("edge_yes"), latest_eval.get("edge_yes")), 4)
     open_stake = fmt_money(state.get("open_stake"), 2)
 
     st.markdown(
@@ -727,11 +790,13 @@ def render_current_decision(
     )
 
 
-def render_market_feed(state: dict[str, Any]) -> None:
-    yes = state.get("market_yes")
-    no = state.get("market_no")
-    fv_yes = state.get("fair_value_yes")
-    fv_no = state.get("fair_value_no")
+def render_market_feed(state: dict[str, Any], latest_eval: dict[str, Any]) -> None:
+    yes = prefer_positive(state.get("market_yes"), latest_eval.get("mkt_yes"))
+    no = prefer_positive(state.get("market_no"), latest_eval.get("mkt_no"))
+    fv_yes = prefer_value(state.get("fair_value_yes"), latest_eval.get("fv_yes"))
+    fv_no = prefer_value(state.get("fair_value_no"), latest_eval.get("fv_no"))
+    btc = prefer_positive(state.get("btc_price"), latest_eval.get("price"))
+    strike = prefer_positive(state.get("strike"), latest_eval.get("strike"))
 
     st.markdown(
         f"""
@@ -740,8 +805,8 @@ def render_market_feed(state: dict[str, Any]) -> None:
             <div class="feed-grid">
                 <div class="feed-cell">
                     <span>BTC Spot</span>
-                    <strong>{fmt_money(state.get("btc_price"), 2)}</strong>
-                    <small>strike {fmt_money(state.get("strike"), 2)}</small>
+                    <strong>{fmt_money(btc, 2)}</strong>
+                    <small>strike {fmt_money(strike, 2)}</small>
                 </div>
                 <div class="feed-cell">
                     <span>Window</span>
@@ -765,27 +830,223 @@ def render_market_feed(state: dict[str, Any]) -> None:
     )
 
 
-def render_polymarket_window(state: dict[str, Any], running: bool) -> None:
+def render_polymarket_window(
+    state: dict[str, Any],
+    evaluations: list[dict[str, Any]],
+    decisions: list[dict[str, Any]],
+    running: bool,
+) -> None:
     market_url = polymarket_url(state, running)
-    embed_url = polymarket_embed_url(state, running)
     safe_market_url = safe_text(market_url)
-    safe_embed_url = safe_text(embed_url)
+    window_start, window_end = market_window_bounds(state, running)
+    window_evals = [
+        item
+        for item in evaluations
+        if window_start <= as_float(item.get("ts")) <= window_end
+    ]
+    window_decisions = [
+        item
+        for item in decisions
+        if window_start <= as_float(item.get("ts")) <= window_end
+    ]
+    live_class = "live-dot" if running else "live-dot stale"
+    price_source = safe_text(state.get("price_source") or "no source")
+    caption = (
+        f"{fmt_time(window_start)}-{fmt_time(window_end)} local | "
+        f"{len(window_evals)} ticks | {price_source}"
+    )
+
     st.markdown(
         f"""
         <div class="panel">
             <div class="decision-head">
-                <div class="section-title">Polymarket Live</div>
+                <div>
+                    <div class="section-title"><span class="{live_class}"></span>Current Window Market</div>
+                    <div class="window-caption">{safe_text(caption)}</div>
+                </div>
                 <a class="status" href="{safe_market_url}" target="_blank" rel="noreferrer">Open Market</a>
             </div>
-            <object
-                data="{safe_embed_url}"
-                type="text/html"
-                style="width:100%;height:340px;border:1px solid rgba(185,245,255,0.14);background:#020509;">
-            </object>
         </div>
         """,
         unsafe_allow_html=True,
     )
+    render_window_chart(state, window_evals, window_decisions, window_start, window_end)
+
+
+def render_window_chart(
+    state: dict[str, Any],
+    evaluations: list[dict[str, Any]],
+    decisions: list[dict[str, Any]],
+    window_start: float,
+    window_end: float,
+) -> None:
+    if not evaluations:
+        st.markdown(
+            '<div class="empty">Waiting for current-window Polymarket price ticks.</div>',
+            unsafe_allow_html=True,
+        )
+        return
+
+    fig = go.Figure()
+    _add_line_trace(fig, evaluations, "mkt_yes", "YES ask", "#86f5b2")
+    _add_line_trace(fig, evaluations, "fv_yes", "Model FV", "#87f7ff", dash="dot")
+    _add_line_trace(fig, evaluations, "mkt_no", "NO ask", "#ff6d8d", dash="dash")
+    _add_line_trace(fig, evaluations, "price", "BTC spot", "#ffd66b", yaxis="y2")
+
+    strike = maybe_float(state.get("strike"))
+    if strike is not None:
+        xs = [datetime.fromtimestamp(window_start), datetime.fromtimestamp(window_end)]
+        fig.add_trace(
+            go.Scatter(
+                x=xs,
+                y=[strike, strike],
+                mode="lines",
+                name="Strike",
+                line={"color": "rgba(255,255,255,0.38)", "width": 1, "dash": "dot"},
+                yaxis="y2",
+                hovertemplate="Strike %{y:,.2f}<extra></extra>",
+            )
+        )
+
+    trade_x: list[datetime] = []
+    trade_y: list[float] = []
+    trade_text: list[str] = []
+    skip_x: list[datetime] = []
+    skip_y: list[float] = []
+    skip_text: list[str] = []
+    for decision in decisions:
+        timestamp = as_float(decision.get("ts"))
+        y_value = decision_yes_axis_value(decision)
+        if y_value is None:
+            continue
+        action = str(decision.get("action") or "").upper()
+        text = (
+            f"{action} {safe_text(decision.get('direction') or '')}<br>"
+            f"edge {fmt_signed(decision.get('edge'), 4)}<br>"
+            f"{safe_text(decision.get('reason') or '')}"
+        )
+        if action == "TRADE":
+            trade_x.append(datetime.fromtimestamp(timestamp))
+            trade_y.append(y_value)
+            trade_text.append(text)
+        elif action == "SKIP":
+            skip_x.append(datetime.fromtimestamp(timestamp))
+            skip_y.append(y_value)
+            skip_text.append(text)
+
+    if skip_x:
+        fig.add_trace(
+            go.Scatter(
+                x=skip_x,
+                y=skip_y,
+                mode="markers",
+                name="Skipped gate",
+                marker={"color": "rgba(255,214,107,0.65)", "size": 6, "symbol": "circle"},
+                text=skip_text,
+                hovertemplate="%{text}<extra></extra>",
+            )
+        )
+
+    if trade_x:
+        fig.add_trace(
+            go.Scatter(
+                x=trade_x,
+                y=trade_y,
+                mode="markers",
+                name="Paper trade",
+                marker={
+                    "color": "#e8fbff",
+                    "size": 11,
+                    "symbol": "diamond",
+                    "line": {"color": "#86f5b2", "width": 2},
+                },
+                text=trade_text,
+                hovertemplate="%{text}<extra></extra>",
+            )
+        )
+
+    fig.update_layout(
+        height=330,
+        margin={"l": 42, "r": 52, "t": 10, "b": 34},
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(2,7,11,0.70)",
+        font={"color": "#dffcff", "family": "Inter, system-ui, sans-serif", "size": 11},
+        hovermode="x unified",
+        legend={
+            "orientation": "h",
+            "yanchor": "bottom",
+            "y": 1.02,
+            "xanchor": "left",
+            "x": 0,
+            "font": {"size": 10},
+        },
+        xaxis={
+            "range": [datetime.fromtimestamp(window_start), datetime.fromtimestamp(window_end)],
+            "showgrid": True,
+            "gridcolor": "rgba(185,245,255,0.08)",
+            "zeroline": False,
+        },
+        yaxis={
+            "title": "Polymarket",
+            "range": [0, 1],
+            "tickformat": ".0%",
+            "showgrid": True,
+            "gridcolor": "rgba(185,245,255,0.08)",
+            "zeroline": False,
+        },
+        yaxis2={
+            "title": "BTC",
+            "overlaying": "y",
+            "side": "right",
+            "showgrid": False,
+            "tickprefix": "$",
+            "separatethousands": True,
+            "zeroline": False,
+        },
+    )
+    fig.update_xaxes(tickformat="%H:%M:%S")
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True,
+        config={"displayModeBar": False, "responsive": True},
+    )
+
+
+def _add_line_trace(
+    fig: go.Figure,
+    evaluations: list[dict[str, Any]],
+    field: str,
+    name: str,
+    color: str,
+    *,
+    dash: str | None = None,
+    yaxis: str | None = None,
+) -> None:
+    xs: list[datetime] = []
+    ys: list[float] = []
+    for item in evaluations:
+        value = maybe_float(item.get(field))
+        timestamp = maybe_float(item.get("ts"))
+        if value is None or timestamp is None:
+            continue
+        xs.append(datetime.fromtimestamp(timestamp))
+        ys.append(value)
+
+    if not xs:
+        return
+
+    trace: dict[str, Any] = {
+        "x": xs,
+        "y": ys,
+        "mode": "lines",
+        "name": name,
+        "line": {"color": color, "width": 2, **({"dash": dash} if dash else {})},
+        "hovertemplate": f"{name} %{{y:.4f}}<extra></extra>",
+    }
+    if yaxis:
+        trace["yaxis"] = yaxis
+    fig.add_trace(go.Scatter(**trace))
 
 
 def render_signal_factors(state: dict[str, Any], latest_eval: dict[str, Any]) -> None:
@@ -997,26 +1258,39 @@ def polymarket_url(state: dict[str, Any], running: bool) -> str:
     return f"https://polymarket.com/event/btc-updown-5m-{window_ts}"
 
 
-def polymarket_embed_url(state: dict[str, Any], running: bool) -> str:
-    window_ts = polymarket_window_ts(state, running)
-    params = {
-        "market": f"btc-updown-5m-{window_ts}",
-        "theme": "dark",
-        "volume": "false",
-        "buttons": "false",
-        "border": "true",
-        "width": "400",
-        "height": "340",
-    }
-    return f"https://embed.polymarket.com/market?{urlencode(params)}"
-
-
 def polymarket_window_ts(state: dict[str, Any], running: bool) -> int:
     window_start = state.get("market_window_start") if running else None
     try:
         return int(window_start) if window_start else current_window_ts()
     except (TypeError, ValueError):
         return current_window_ts()
+
+
+def market_window_bounds(state: dict[str, Any], running: bool) -> tuple[int, int]:
+    start = polymarket_window_ts(state, running)
+    end_value = state.get("market_window_end") if running else None
+    try:
+        end = int(end_value) if end_value else start + 300
+    except (TypeError, ValueError):
+        end = start + 300
+    if end <= start:
+        end = start + 300
+    return start, end
+
+
+def decision_yes_axis_value(decision: dict[str, Any]) -> float | None:
+    market_yes = maybe_float(decision.get("market_yes"))
+    if market_yes is not None:
+        return market_yes
+
+    target = maybe_float(decision.get("target_price"))
+    if target is None:
+        return None
+
+    direction = str(decision.get("direction") or "").upper()
+    if direction == "NO":
+        return 1.0 - target
+    return target
 
 
 def current_decision_copy(
@@ -1056,6 +1330,26 @@ def current_decision_copy(
 
 def safe_text(value: Any) -> str:
     return html.escape(str(value))
+
+
+def maybe_float(value: Any) -> float | None:
+    try:
+        if value is None or value == "":
+            return None
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def prefer_value(primary: Any, fallback: Any) -> Any:
+    return fallback if primary is None or primary == "" else primary
+
+
+def prefer_positive(primary: Any, fallback: Any) -> Any:
+    primary_number = maybe_float(primary)
+    if primary_number is None or primary_number <= 0:
+        return fallback
+    return primary
 
 
 def as_float(value: Any, default: float = 0.0) -> float:
