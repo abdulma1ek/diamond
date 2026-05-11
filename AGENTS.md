@@ -4,6 +4,7 @@
 - Canonical GitHub remote: `https://github.com/abdulma1ek/diamond`.
 - Work on `main` unless the user asks for a branch.
 - Commit meaningful checkpoints regularly after tests pass. Prefer focused commits that separate runtime code, dashboard/UI, docs, and generated logs.
+- At end of day, merge the working branch back into `main` and push `main` to GitHub. If already on `main`, verify `main` matches `origin/main`.
 - Do not commit `.env` or other secrets.
 - Runtime log files can change during paper sessions. Do not stage logs unless the user explicitly asks for a captured run artifact.
 
