@@ -799,6 +799,8 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     "equity_after": float(self.paper.equity),
                 }
             )
+            self._sync_paper_state()
+            self.le.update_state(self._state, force=True)
 
             self._print_scoresheet(
                 direction, signal_score, target_fv, adj_edge, time_left_s, source
@@ -893,6 +895,10 @@ class V3ProductionStrategy(PaperTradingStrategy):
         if self.risk_manager:
             self.risk_manager.update_balance(self.paper.equity)
 
+        if settled:
+            self._sync_paper_state()
+            self.le.update_state(self._state, force=True)
+
         self._refresh_market_window()
 
         self._settle_count += 1
@@ -900,6 +906,26 @@ class V3ProductionStrategy(PaperTradingStrategy):
             self.log.warning(self.paper.get_scoreboard(), color=LogColor.GREEN)
 
     # ── Helpers ──────────────────────────────────────────────────
+
+    def _sync_paper_state(self) -> None:
+        """Copy current paper account stats into the dashboard state."""
+        self._state.total_trades = self.total_trades
+        self._state.wins = self.paper.wins
+        self._state.losses = self.paper.losses
+        self._state.pending = len(self.paper.pending)
+        self._state.balance = self.paper.balance
+        self._state.open_stake = self.paper.open_stake
+        self._state.equity = self.paper.equity
+        self._state.total_pnl = self.paper.total_pnl
+        total = self.paper.wins + self.paper.losses
+        self._state.win_rate = Decimal(
+            str((self.paper.wins / total * 100) if total > 0 else 0.0)
+        )
+        self._state.roi_pct = (
+            (self.paper.equity - self.paper.starting_balance)
+            / self.paper.starting_balance
+            * Decimal("100")
+        )
 
     def _get_poly_prices(self) -> tuple[float | None, float | None]:
         """Get Polymarket YES/NO prices as floats (for logging)."""

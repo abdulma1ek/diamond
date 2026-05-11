@@ -191,14 +191,14 @@ class LogEngine:
         entry.update(data)
         self._append(TRADES_LOG, entry)
 
-    def update_state(self, state: ModelState) -> None:
+    def update_state(self, state: ModelState, force: bool = False) -> None:
         """Write current model state to state.json.
 
         Rate-limited to avoid excessive disk I/O.
         The dashboard polls this file for real-time display.
         """
         now = time.time()
-        if now - self._last_state_write < self._state_write_interval:
+        if not force and now - self._last_state_write < self._state_write_interval:
             return
 
         state.ts = now
