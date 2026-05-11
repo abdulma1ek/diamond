@@ -1,10 +1,5 @@
-import pytest
-from unittest.mock import MagicMock, patch
-from decimal import Decimal
 from nautilus_trader.trading.strategy import StrategyConfig
 from nautilus_trader.model.identifiers import InstrumentId
-from nautilus_trader.model.book import OrderBook
-from nautilus_trader.model.enums import BookType
 
 from src.strategy import SignalGenerationStrategy
 

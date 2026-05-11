@@ -1,7 +1,8 @@
 """Paper trading tracker synced to Polymarket prices.
 
 Records predictions using real Polymarket YES/NO prices as entry,
-then settles after 5 minutes based on actual BTC price movement.
+then settles at market close when a close timestamp is available, or after
+5 minutes as a fallback.
 Binary option payout:
   - Buy YES at market price → if BTC goes UP, token pays $1.00
   - Buy NO at market price  → if BTC goes DOWN, token pays $1.00
@@ -32,6 +33,7 @@ class Prediction:
     fair_value: Decimal  # model's fair value for YES
     model_edge: Decimal  # |fair_value - market_price|
     timestamp: float  # unix timestamp
+    settle_ts: float | None = None  # market close timestamp when available
     settled: bool = False
     correct: bool = False
     btc_exit: Decimal = Decimal("0")
@@ -42,7 +44,7 @@ class PaperTrader:
     """Simulated account using real Polymarket prices.
 
     Fetches live YES/NO prices from Polymarket, simulates buying tokens,
-    and settles after 5 minutes based on actual BTC price movement.
+    and settles at the Polymarket window close when available.
     """
 
     def __init__(self, starting_balance: Decimal = Decimal("10.0")) -> None:
@@ -73,6 +75,16 @@ class PaperTrader:
             return False
         return True
 
+    @property
+    def open_stake(self) -> Decimal:
+        """Cash currently reserved in unsettled paper positions."""
+        return sum((p.stake for p in self.pending), Decimal("0"))
+
+    @property
+    def equity(self) -> Decimal:
+        """Account equity with unsettled stake kept separate from cash."""
+        return self.balance + self.open_stake
+
     def make_prediction(
         self,
         direction: str,
@@ -82,6 +94,7 @@ class PaperTrader:
         signal_score: float,
         fair_value: Decimal,
         stake_fraction: Decimal = Decimal("0.10"),
+        settle_ts: float | None = None,
     ) -> Prediction | None:
         """Record a prediction using real Polymarket prices."""
         if not self.can_predict():
@@ -105,6 +118,7 @@ class PaperTrader:
 
         # Number of tokens = stake / price_per_token
         num_tokens = stake / entry_price
+        self.balance -= stake
 
         pred = Prediction(
             direction=direction,
@@ -118,6 +132,7 @@ class PaperTrader:
             fair_value=fair_value,
             model_edge=model_edge,
             timestamp=time.time(),
+            settle_ts=settle_ts,
         )
 
         self.pending.append(pred)
@@ -142,7 +157,8 @@ class PaperTrader:
         still_pending: list[Prediction] = []
         for pred in self.pending:
             elapsed = now - pred.timestamp
-            if elapsed >= 300:  # 5 minutes
+            should_settle = now >= pred.settle_ts if pred.settle_ts is not None else elapsed >= 300
+            if should_settle:
                 pred.btc_exit = current_btc
                 pred.settled = True
 
@@ -156,12 +172,12 @@ class PaperTrader:
 
                 # Binary option payout
                 if pred.correct:
-                    # Token pays $1.00 → profit = (1.0 - entry_price) * num_tokens
+                    # Token pays $1.00. Stake was debited at entry.
                     pred.pnl = (Decimal("1.0") - pred.entry_price) * pred.num_tokens
-                    self.balance += pred.stake + pred.pnl  # return stake + profit
+                    self.balance += pred.num_tokens
                     self.wins += 1
                 else:
-                    # Token pays $0.00 → lose entire stake
+                    # Token pays $0.00. Stake was already debited at entry.
                     pred.pnl = -pred.stake
                     self.losses += 1
 
@@ -178,7 +194,6 @@ class PaperTrader:
                 )
                 settled.append(pred)
             else:
-                remaining = int(300 - elapsed)
                 still_pending.append(pred)
 
         self.pending = still_pending

@@ -14,9 +14,8 @@ every tick for the dashboard to read.
 """
 
 import json
-import os
 import time
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, asdict
 from decimal import Decimal
 from pathlib import Path
 
@@ -90,6 +89,8 @@ class ModelState:
 
     # Risk
     balance: Decimal = Decimal("0")
+    open_stake: Decimal = Decimal("0")
+    equity: Decimal = Decimal("0")
     starting_balance: Decimal = Decimal("0")
     roi_pct: Decimal = Decimal("0")
     drawdown_pct: Decimal = Decimal("0")

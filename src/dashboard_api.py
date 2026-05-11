@@ -14,9 +14,10 @@ The frontend calls these functions on each render cycle (~1-2s).
 """
 
 import json
-import os
 import time
+from collections import Counter
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
 
@@ -102,7 +103,23 @@ def get_trades(limit: int = 100) -> list[dict]:
 def get_open_trades() -> list[dict]:
     """Get currently open (unsettled) trades."""
     trades = _read_jsonl(TRADES_LOG, 500)
-    return [t for t in trades if t.get("event") == "open"]
+    settled_counts = Counter(
+        _trade_key(t) for t in trades if t.get("event") == "settle"
+    )
+    open_trades: list[dict] = []
+
+    for trade in trades:
+        if trade.get("event") != "open":
+            continue
+
+        key = _trade_key(trade)
+        if settled_counts[key] > 0:
+            settled_counts[key] -= 1
+            continue
+
+        open_trades.append(trade)
+
+    return open_trades
 
 
 def get_settled_trades() -> list[dict]:
@@ -150,7 +167,7 @@ def get_system_logs(
         return []
 
     if severity != "ALL":
-        lines = [l for l in lines if f"[{severity}]" in l]
+        lines = [line for line in lines if f"[{severity}]" in line]
 
     return lines[-limit:]
 
@@ -203,7 +220,7 @@ def compute_performance() -> PerformanceMetrics:
     m.wins = sum(1 for t in settled if t.get("correct", False))
     m.losses = m.total_trades - m.wins
     m.win_rate = (Decimal(str(m.wins)) / Decimal(str(m.total_trades)) * Decimal("100")) if m.total_trades > 0 else Decimal("0")
-    m.total_pnl = sum(pnls)
+    m.total_pnl = sum(pnls, Decimal("0"))
     m.avg_pnl_per_trade = m.total_pnl / Decimal(str(m.total_trades)) if m.total_trades > 0 else Decimal("0")
     m.best_trade = max(pnls) if pnls else Decimal("0")
     m.worst_trade = min(pnls) if pnls else Decimal("0")
@@ -211,11 +228,11 @@ def compute_performance() -> PerformanceMetrics:
 
     win_pnls = [p for p in pnls if p > 0]
     loss_pnls = [p for p in pnls if p < 0]
-    m.avg_win_pnl = sum(win_pnls) / Decimal(str(len(win_pnls))) if win_pnls else Decimal("0")
-    m.avg_loss_pnl = sum(loss_pnls) / Decimal(str(len(loss_pnls))) if loss_pnls else Decimal("0")
+    m.avg_win_pnl = sum(win_pnls, Decimal("0")) / Decimal(str(len(win_pnls))) if win_pnls else Decimal("0")
+    m.avg_loss_pnl = sum(loss_pnls, Decimal("0")) / Decimal(str(len(loss_pnls))) if loss_pnls else Decimal("0")
 
-    total_wins_amt = sum(win_pnls) if win_pnls else Decimal("0")
-    total_loss_amt = abs(sum(loss_pnls)) if loss_pnls else Decimal("0")
+    total_wins_amt = sum(win_pnls, Decimal("0")) if win_pnls else Decimal("0")
+    total_loss_amt = abs(sum(loss_pnls, Decimal("0"))) if loss_pnls else Decimal("0")
     if total_loss_amt > 0:
         m.profit_factor = total_wins_amt / total_loss_amt
     else:
@@ -318,6 +335,15 @@ def get_balance_history() -> list[dict]:
 
 
 # ── Internal Helpers ─────────────────────────────────────────────
+
+
+def _trade_key(trade: dict) -> tuple[str, str, str]:
+    """Best-effort key for pairing paper opens with settlement events."""
+    return (
+        str(trade.get("direction", "")),
+        str(trade.get("btc_entry", "")),
+        str(trade.get("entry_price", "")),
+    )
 
 
 def _read_jsonl(path: Path, limit: int) -> list[dict]:

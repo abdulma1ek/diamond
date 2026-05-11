@@ -6,7 +6,7 @@ code runs identically in backtest and live modes.
 """
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 from nautilus_trader.model.objects import Price, Quantity
 

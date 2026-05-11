@@ -17,7 +17,6 @@ import sys
 import time as time_mod
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from math import sqrt
 from pathlib import Path
 
 import requests
@@ -317,20 +316,20 @@ def print_report(stats: dict) -> None:
     print(f"  Bars processed:    {stats['total_bars']}")
     print(f"  Elapsed time:      {stats['elapsed_seconds']}s")
 
-    print(f"\n  BTC Price Range:")
+    print("\n  BTC Price Range:")
     print(f"    Start:           ${stats['btc_price_start']:,.2f}")
     print(f"    End:             ${stats['btc_price_end']:,.2f}")
     print(f"    Min:             ${stats['btc_price_min']:,.2f}")
     print(f"    Max:             ${stats['btc_price_max']:,.2f}")
     print(f"    Return:          {stats['btc_return_pct']:+.2f}%")
 
-    print(f"\n  Trading Activity:")
+    print("\n  Trading Activity:")
     print(f"    Total trades:    {stats['total_trades']}")
     print(f"    Buy orders:      {stats['buy_count']}")
     print(f"    Sell orders:     {stats['sell_count']}")
     print(f"    Signals/hour:    {stats['signals_per_hour']}")
 
-    print(f"\n  Exposure:")
+    print("\n  Exposure:")
     print(f"    Buy exposure:    {stats['buy_exposure']:.4f}")
     print(f"    Sell exposure:   {stats['sell_exposure']:.4f}")
     if stats["buy_count"] > 0:

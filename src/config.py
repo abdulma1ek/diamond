@@ -10,9 +10,9 @@ from nautilus_trader.adapters.binance.config import (
 )
 from nautilus_trader.model.identifiers import TraderId
 from nautilus_trader.core.uuid import UUID4
-from nautilus_trader.system.config import LoggingConfig
+from nautilus_trader.common.config import LoggingConfig
 
-from src.execution import FASTLANE_RPC_ENDPOINT, FastLaneBundleService, PolymarketExecutor
+from src.execution import PolymarketExecutor
 
 log = logging.getLogger(__name__)
 
@@ -26,7 +26,9 @@ def check_binance_auth(key: str | None, secret: str | None) -> bool:
         headers = {"X-MBX-APIKEY": key}
         # Hit an endpoint that requires permissions but is low-impact
         response = requests.get(
-            "https://fapi.binance.com/fapi/v1/positionSide/dual", headers=headers
+            "https://fapi.binance.com/fapi/v1/positionSide/dual",
+            headers=headers,
+            timeout=5,
         )
         if response.status_code == 401 or (
             response.status_code == 400 and response.json().get("code") == -2015
@@ -75,37 +77,18 @@ def get_trading_config() -> TradingNodeConfig:
                 api_secret=binance_secret,
                 account_type=BinanceAccountType.USDT_FUTURES,
                 instrument_provider=BinanceInstrumentProviderConfig(
-                    load_ids=("BTCUSDT-PERP.BINANCE",)
+                    load_ids=frozenset({"BTCUSDT-PERP.BINANCE"})
                 ),
             ),
-        },
-        # Infrastructure: Polygon RPC configuration
-        exec_clients={
-            "POLYMARKET": {
-                "rpc_url": os.getenv("POLYGON_RPC_URL", "https://polygon-rpc.com"),
-                "chain_id": 137,
-            }
         },
     )
     return config
 
 
 def get_polymarket_executor() -> PolymarketExecutor:
-    """Build a PolymarketExecutor from environment variables.
-
-    If FASTLANE_API_KEY is set, MEV-protected FastLane Atlas bundles are used
-    for order submission. Otherwise falls back to direct CLOB post_order.
-    """
-    fastlane_key = os.getenv("FASTLANE_API_KEY")
-    fastlane: FastLaneBundleService | None = None
-    if fastlane_key:
-        fastlane = FastLaneBundleService(
-            api_key=fastlane_key,
-            rpc_url=os.getenv("POLYGON_RPC_URL", FASTLANE_RPC_ENDPOINT),
-        )
-        log.info("FastLane Atlas MEV protection enabled")
-    else:
-        log.info("FastLane Atlas not configured — using direct CLOB submission")
+    """Build a direct Polymarket CLOB V2 executor from environment variables."""
+    if os.getenv("FASTLANE_API_KEY"):
+        log.warning("FASTLANE_API_KEY is ignored; FastLane/SVR support is deferred.")
 
     return PolymarketExecutor(
         private_key=os.getenv("POLYMARKET_PRIVATE_KEY"),
@@ -114,5 +97,12 @@ def get_polymarket_executor() -> PolymarketExecutor:
         api_passphrase=os.getenv("POLYMARKET_API_PASSPHRASE"),
         chain_id=int(os.getenv("POLYMARKET_CHAIN_ID", "137")),
         rpc_url=os.getenv("POLYGON_RPC_URL"),
-        fastlane=fastlane,
+        signature_type=_optional_int(os.getenv("POLYMARKET_SIGNATURE_TYPE")),
+        funder=os.getenv("POLYMARKET_FUNDER_ADDRESS"),
     )
+
+
+def _optional_int(value: str | None) -> int | None:
+    if value is None or value.strip() == "":
+        return None
+    return int(value)

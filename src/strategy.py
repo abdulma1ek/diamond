@@ -7,7 +7,6 @@ from math import log, sqrt
 from pathlib import Path
 from typing import Deque
 
-from nautilus_trader.core.datetime import dt_to_unix_nanos
 from nautilus_trader.core.rust.model import AggressorSide, BookType
 from nautilus_trader.model.book import OrderBook
 from nautilus_trader.model.data import (
@@ -165,6 +164,7 @@ class SignalGenerationStrategy(Strategy):
         executor: PolymarketExecutor | None = None,
         polymarket_token_id: str | None = None,
         risk_manager: RiskManager | None = None,
+        staleness_panic: bool = True,
     ) -> None:
         super().__init__(config=config)
 
@@ -174,6 +174,7 @@ class SignalGenerationStrategy(Strategy):
 
         # Risk management
         self.risk_manager: RiskManager | None = risk_manager
+        self.staleness_panic: bool = staleness_panic
 
         # Latency logging (non-blocking)
         self.latency_logger = LatencyLogger(LATENCY_LOG_PATH)
@@ -251,8 +252,12 @@ class SignalGenerationStrategy(Strategy):
         asks = order_book.asks()
         
         # Preservation of Quantity precision using Decimal
-        total_bid_vol = sum(Decimal(str(level.size())) for level in bids)
-        total_ask_vol = sum(Decimal(str(level.size())) for level in asks)
+        total_bid_vol = sum(
+            (Decimal(str(level.size())) for level in bids), Decimal("0")
+        )
+        total_ask_vol = sum(
+            (Decimal(str(level.size())) for level in asks), Decimal("0")
+        )
         
         denom = total_bid_vol + total_ask_vol
         if denom > 0:
@@ -304,8 +309,11 @@ class SignalGenerationStrategy(Strategy):
         latency = now_ns - self.latest_feed_ts
         if latency > STALENESS_THRESHOLD_NS:
             msg = f"CRITICAL STALENESS: Latency is {latency / 1_000_000:.2f}ms > {STALENESS_THRESHOLD_NS / 1_000_000:.2f}ms"
-            self.log.critical(msg)
-            self.panic(msg)
+            if self.staleness_panic:
+                self.log.error(msg)
+                self.panic(msg)
+            else:
+                self.log.warning(msg)
             return True
         return False
 
@@ -419,6 +427,14 @@ class SignalGenerationStrategy(Strategy):
         if market_prob is not None:
             target_market = market_prob if direction == "YES" else Decimal("1.0") - market_prob
             target_market_float = float(target_market)
+            fee_params = (
+                self.executor.get_fee_parameters(self.polymarket_token_id)
+                if self.executor and self.polymarket_token_id
+                else None
+            )
+            if fee_params is None:
+                self.log.warning(f"SIGNAL: {direction} | No fee data from Polymarket")
+                return
 
             # Step 2: Apply empirical calibration correction (longshot bias).
             # Uses polymarket_win_rate_by_price curve to adjust toward observed win rates.
@@ -444,7 +460,11 @@ class SignalGenerationStrategy(Strategy):
             # Steps 4+5: FeeOptimizer unifies fee deduction + longshot edge adjustment.
             is_longshot = self.longshot_filter.is_longshot(target_market_float)
             calib_bias = self.calibration_adjuster.calibration_bias(target_market_float)
-            req_edge = self.fee_optimizer.required_edge(target_market)
+            req_edge = self.fee_optimizer.required_edge(
+                target_market,
+                fee_rate=fee_params.fee_rate,
+                fee_exponent=fee_params.fee_exponent,
+            )
             gross_edge = Decimal(str(abs(float(target_fv) - float(target_market))))
             adj_edge = gross_edge - req_edge  # excess edge above minimum
 
@@ -452,10 +472,19 @@ class SignalGenerationStrategy(Strategy):
                 f"SIGNAL: {direction} | score={signal_score:+.4f} | "
                 f"fv_raw={fv_yes_raw} fv_cal={target_fv} mkt={target_market} | "
                 f"ev={ev:+.4f} calib_bias={calib_bias:+.4f} "
-                f"longshot={is_longshot} req_edge={float(req_edge):.3f} adj_edge={adj_edge:+.4f}"
+                f"longshot={is_longshot} fee_src={fee_params.source} "
+                f"req_edge={float(req_edge):.3f} adj_edge={adj_edge:+.4f}"
             )
 
-            if self.fee_optimizer.is_tradeable(target_fv, target_market) and ev > 0:
+            if (
+                self.fee_optimizer.is_tradeable(
+                    target_fv,
+                    target_market,
+                    fee_rate=fee_params.fee_rate,
+                    fee_exponent=fee_params.fee_exponent,
+                )
+                and ev > 0
+            ):
                 # Oracle-Lag Protection Check
                 if self._is_in_no_trade_zone():
                     self.log.warning("SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)")

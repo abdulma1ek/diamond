@@ -22,11 +22,10 @@ from nautilus_trader.model.book import OrderBook
 from nautilus_trader.model.data import Bar, DataType, TradeTick
 from nautilus_trader.model.identifiers import InstrumentId
 from nautilus_trader.common.enums import LogColor
-from nautilus_trader.model.objects import Price, Quantity
+from nautilus_trader.model.objects import Price
 
-from src.pricing import fair_value_binary_yes, fair_value_yes, fair_value_no, taker_adjusted_edge, polymarket_fee
+from src.pricing import fair_value_yes, polymarket_fee, taker_adjusted_edge
 from src.paper_strategy import PaperTradingStrategy
-from src.polymarket_feed import fetch_current_market, MarketWindow
 from src.log_engine import LogEngine, ModelState
 
 
@@ -132,6 +131,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
         self._state = ModelState()
         self._state.starting_balance = starting_balance
         self._state.balance = starting_balance
+        self._state.equity = starting_balance
         self._state.engine_status = "INITIALIZING"
 
         # Log engine init
@@ -219,8 +219,12 @@ class V3ProductionStrategy(PaperTradingStrategy):
         if order_book.instrument_id == self.binance_id:
             bids = order_book.bids()
             asks = order_book.asks()
-            total_bid_vol = sum(Decimal(str(level.size())) for level in bids)
-            total_ask_vol = sum(Decimal(str(level.size())) for level in asks)
+            total_bid_vol = sum(
+                (Decimal(str(level.size())) for level in bids), Decimal("0")
+            )
+            total_ask_vol = sum(
+                (Decimal(str(level.size())) for level in asks), Decimal("0")
+            )
             denom = total_bid_vol + total_ask_vol
             if denom > 0:
                 self._obi_raw = (total_bid_vol - total_ask_vol) / denom
@@ -457,10 +461,16 @@ class V3ProductionStrategy(PaperTradingStrategy):
         self._state.losses = self.paper.losses
         self._state.pending = len(self.paper.pending)
         self._state.balance = self.paper.balance
+        self._state.open_stake = self.paper.open_stake
+        self._state.equity = self.paper.equity
         self._state.total_pnl = self.paper.total_pnl
         total = self.paper.wins + self.paper.losses
         self._state.win_rate = Decimal(str((self.paper.wins / total * 100) if total > 0 else 0.0))
-        self._state.roi_pct = ((self.paper.balance - self.paper.starting_balance) / self.paper.starting_balance * Decimal("100"))
+        self._state.roi_pct = (
+            (self.paper.equity - self.paper.starting_balance)
+            / self.paper.starting_balance
+            * Decimal("100")
+        )
         if self._current_window:
             self._state.market_question = self._current_window.question
             self._state.market_window_start = self._current_window.start_ts
@@ -491,6 +501,15 @@ class V3ProductionStrategy(PaperTradingStrategy):
                 "price": float(self.latest_spot),
                 "strike": float(self.K),
                 "fv_yes": float(fv),
+                "fv_no": float(Decimal("1.0") - Decimal(str(fv))),
+                "mkt_yes": float(market_yes) if market_yes is not None else None,
+                "mkt_no": float(market_no) if market_no is not None else None,
+                "edge_yes": float(Decimal(str(fv)) - Decimal(str(market_yes or 0.5))),
+                "edge_no": float(
+                    (Decimal("1.0") - Decimal(str(fv)))
+                    - Decimal(str(market_no or 0.5))
+                ),
+                "price_source": self._get_price_source(),
                 "time_left": int(time_left_s),
             },
         )
@@ -557,42 +576,121 @@ class V3ProductionStrategy(PaperTradingStrategy):
         market_yes, market_no = self._get_poly_prices_decimal()
         source = self._get_price_source()
 
-        # Final fallback to synthetic
         if market_yes is None or market_no is None:
+            if self.executor:
+                self.trades_skipped += 1
+                self.le.thinking(
+                    "decision",
+                    {
+                        "action": "SKIP",
+                        "reason": "Polymarket prices unavailable",
+                        "direction": direction,
+                        "score": float(signal_score),
+                        "source": source,
+                        "fv": float(fv_yes),
+                    },
+                )
+                self.le.technical(
+                    "price_lookup",
+                    {"status": "failed", "source": source, "direction": direction},
+                )
+                self.log.info("SKIP | Polymarket prices unavailable")
+                return
+
             market_yes = Decimal(str(fv_yes)).quantize(Decimal("0.01"))
-            market_no = Decimal("1.0") - market_yes
+            market_no = (Decimal("1.0") - market_yes).quantize(Decimal("0.01"))
             source = "SYNTH"
 
         # ── Edge calculation ─────────────────────────────────────
         if direction == "YES":
             target_fv = Decimal(str(fv_yes))
             target_market = market_yes
+            token_id = self._current_window.yes_token_id
         else:
             target_fv = Decimal("1.0") - Decimal(str(fv_yes))
             target_market = market_no
+            token_id = self._current_window.no_token_id
+
+        fee_params = None
+        if self.executor:
+            fee_params = self.executor.get_fee_parameters(
+                token_id=token_id,
+                condition_id=self._current_window.condition_id,
+            )
+
+        if fee_params is None:
+            self.trades_skipped += 1
+            self.le.thinking(
+                "decision",
+                {
+                    "action": "SKIP",
+                    "reason": "Fee parameters unavailable",
+                    "direction": direction,
+                    "score": float(signal_score),
+                    "source": source,
+                    "target_price": float(target_market),
+                },
+            )
+            self.le.technical(
+                "fee_lookup",
+                {"status": "failed", "token_id": token_id, "source": source},
+            )
+            return
+
+        fee_per_share = Decimal(
+            str(
+                float(
+                    polymarket_fee(
+                        target_market,
+                        fee_rate=fee_params.fee_rate,
+                        fee_exponent=fee_params.fee_exponent,
+                    )
+                )
+            )
+        )
 
         adj_edge = taker_adjusted_edge(
             fv=target_fv,
             market_price=target_market,
             min_edge=float(MIN_EDGE),
+            fee_rate=fee_params.fee_rate,
+            fee_exponent=fee_params.fee_exponent,
         )
 
         self.log.warning(
             f"SIGNAL {direction} | score={signal_score:+.4f} | FV={target_fv:.4f} "
-            f"Mkt={target_market:.2f} | adj_edge={adj_edge:+.4f} | src={source}",
+            f"Mkt={target_market:.2f} | fee={fee_per_share:.4f} "
+            f"adj_edge={adj_edge:+.4f} | src={source}/{fee_params.source}",
             color=LogColor.YELLOW,
         )
 
         # ── Decision reasoning ───────────────────────────────────
+        funding_bias = Decimal(
+            str(max(-1.0, min(1.0, -float(self.latest_funding_rate) * 10000)))
+        )
+        spot_for_log = float(self.latest_spot) if self.latest_spot is not None else 0.0
+        strike_for_log = float(self.K) if self.K is not None else 0.0
         reasoning = {
             "direction": direction,
             "score": float(signal_score),
+            "threshold": float(self._state.signal_threshold),
             "fv": float(target_fv),
             "target_price": float(target_market),
             "edge": float(adj_edge),
+            "fee": float(fee_per_share),
+            "fee_rate": float(fee_params.fee_rate),
+            "fee_exponent": float(fee_params.fee_exponent),
+            "fee_source": fee_params.source,
             "source": source,
+            "btc_price": spot_for_log,
+            "strike": strike_for_log,
+            "market_yes": float(market_yes),
+            "market_no": float(market_no),
             "obi_ema": float(self._obi_ema),
             "cvd_ema": float(self._cvd_ema),
+            "momentum_ema": float(self._momentum_ema),
+            "funding_bias": float(funding_bias),
+            "large_trade_bias": float(self._large_trade_bias),
             "vol": round(vol, 6),
             "time_left": int(time_left_s),
             "balance": float(self.paper.balance),
@@ -612,7 +710,10 @@ class V3ProductionStrategy(PaperTradingStrategy):
         # ── Gate 2: Insufficient edge ────────────────────────────
         if adj_edge < 0:
             reasoning["action"] = "SKIP"
-            reasoning["reason"] = f"Edge {adj_edge:+.4f} below threshold"
+            reasoning["reason"] = (
+                f"{direction} signal passed, but fee-adjusted edge {adj_edge:+.4f} "
+                f"is below zero after fee {fee_per_share:.4f}"
+            )
             self.trades_skipped += 1
             self.le.thinking("decision", reasoning)
             self.log.info(f"SKIP | Edge {adj_edge:+.4f} insufficient")
@@ -628,12 +729,6 @@ class V3ProductionStrategy(PaperTradingStrategy):
                 self.le.thinking("decision", reasoning)
                 self.le.technical("risk_halt", {"reason": "can_trade() returned False"})
                 return
-
-        # ── All gates passed — EXECUTE ───────────────────────────
-        self.total_trades += 1
-        self._last_trade_time = now
-        reasoning["action"] = "TRADE"
-        reasoning["reason"] = "All gates passed"
 
         # Kelly sizing (capped at MAX_STAKE_FRACTION)
         stake_fraction = Decimal("0.10")
@@ -651,7 +746,6 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     )
 
         reasoning["stake_fraction"] = float(stake_fraction)
-        self.le.thinking("decision", reasoning)
 
         # Paper trade execution
         pred = self.paper.make_prediction(
@@ -662,9 +756,33 @@ class V3ProductionStrategy(PaperTradingStrategy):
             signal_score=float(signal_score),
             fair_value=Decimal(str(fv_yes)),
             stake_fraction=stake_fraction,
+            settle_ts=self._current_window.end_ts,
         )
 
+        if pred is None:
+            # Throttle repeated attempts when PaperTrader blocks a duplicate
+            # position in the same five-minute market window.
+            self._last_trade_time = now
+            self.trades_skipped += 1
+            reasoning["action"] = "SKIP"
+            reasoning["reason"] = "Paper trader rejected order"
+            self.le.thinking("decision", reasoning)
+            self.log.info("SKIP | Paper trader rejected order")
+            return
+
+        self.total_trades += 1
+        self._last_trade_time = now
+        reasoning["action"] = "TRADE"
+        reasoning["reason"] = (
+            f"Buying {direction} because score {signal_score:+.4f} cleared "
+            f"threshold {self._state.signal_threshold:.4f} and fee-adjusted "
+            f"edge {adj_edge:+.4f} remains positive after fee {fee_per_share:.4f}"
+        )
+        self.le.thinking("decision", reasoning)
+
         if pred:
+            if self.risk_manager:
+                self.risk_manager.update_balance(self.paper.equity)
             self.le.trade(
                 {
                     "event": "open",
@@ -674,14 +792,16 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     "num_tokens": float(pred.num_tokens),
                     "stake": float(pred.stake),
                     "edge": float(adj_edge),
+                    "fee": float(fee_per_share),
                     "fv": float(target_fv),
                     "signal_score": float(signal_score),
                     "balance_after": float(self.paper.balance),
+                    "equity_after": float(self.paper.equity),
                 }
             )
 
             self._print_scoresheet(
-                direction, signal_score, fv_yes, adj_edge, time_left_s, source
+                direction, signal_score, target_fv, adj_edge, time_left_s, source
             )
 
     # ── Market Window ────────────────────────────────────────────
@@ -747,6 +867,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     "entry_price": float(pred.entry_price),
                     "pnl": float(pred.pnl),
                     "balance_after": float(self.paper.balance),
+                    "equity_after": float(self.paper.equity),
                 }
             )
 
@@ -762,7 +883,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     "pnl": float(pred.pnl),
                     "new_balance": float(self.paper.balance),
                     "new_roi": float(
-                        (self.paper.balance - self.paper.starting_balance)
+                        (self.paper.equity - self.paper.starting_balance)
                         / self.paper.starting_balance
                         * 100
                     ),
@@ -770,7 +891,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
             )
 
         if self.risk_manager:
-            self.risk_manager.update_balance(self.paper.balance)
+            self.risk_manager.update_balance(self.paper.equity)
 
         self._refresh_market_window()
 
@@ -848,14 +969,17 @@ class V3ProductionStrategy(PaperTradingStrategy):
         uptime = int(time.time() - self.start_time)
         total = self.paper.wins + self.paper.losses
         wr = f"{self.paper.wins / total * 100:.0f}%" if total > 0 else "N/A"
+        score_value = float(score)
+        fv_value = float(fv)
+        edge_value = float(edge)
 
         output = [
             "",
             "=" * 50,
             f"  V3 TRADE #{self.total_trades} | Uptime: {uptime}s | Src: {source}",
             "=" * 50,
-            f"  Signal:    {side} (Score: {score:+.4f})",
-            f"  Fair Val:  {fv:.4f} | Edge: {edge:+.4f}",
+            f"  Signal:    {side} (Score: {score_value:+.4f})",
+            f"  Fair Val:  {fv_value:.4f} | Edge: {edge_value:+.4f}",
             f"  Balance:   ${self.paper.balance:.2f} | ROI: {self._state.roi_pct:+.1f}%",
             f"  Time Rem:  {int(time_left)}s",
             f"  Record:    {self.paper.wins}W-{self.paper.losses}L ({wr}) | "

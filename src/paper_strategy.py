@@ -10,10 +10,9 @@ from decimal import Decimal
 import time
 
 from nautilus_trader.common.enums import LogColor
-from nautilus_trader.model.objects import Price, Quantity
 
 from src.execution import PolymarketExecutor
-from src.market_calibration import EVCalculator, LongshotBiasFilter
+from src.market_calibration import EVCalculator
 from src.paper_trader import PaperTrader
 from src.polymarket_feed import fetch_current_market, MarketWindow
 from src.pricing import calibration_adjusted_fair_value, fair_value_yes, edge
@@ -95,7 +94,7 @@ class PaperTradingStrategy(SignalGenerationStrategy):
 
         # Update RiskManager with new balance
         if self.risk_manager:
-            self.risk_manager.update_balance(self.paper.balance)
+            self.risk_manager.update_balance(self.paper.equity)
 
         # Refresh market window (token IDs rotate every 5 min)
         self._refresh_market_window()
@@ -172,8 +171,11 @@ class PaperTradingStrategy(SignalGenerationStrategy):
         else:
             source = "NO_EXECUTOR"
 
-        # Fallback: use model fair value as synthetic price if no market data
         if market_yes is None or market_no is None:
+            if self.executor:
+                self.log.info("SKIP | Polymarket prices unavailable")
+                return
+
             market_yes = Decimal(str(fv_yes_raw)).quantize(Decimal("0.01"))
             market_no = (Decimal("1.0") - market_yes).quantize(Decimal("0.01"))
             source = "MODEL_SYNTHETIC"
@@ -248,12 +250,14 @@ class PaperTradingStrategy(SignalGenerationStrategy):
             btc_spot=self.latest_spot,
             market_yes=market_yes,
             market_no=market_no,
-            signal_score=signal_score,
+            signal_score=float(signal_score),
             fair_value=Decimal(str(float(fv_yes))),
             stake_fraction=stake_fraction,
         )
 
         if pred:
+            if self.risk_manager:
+                self.risk_manager.update_balance(self.paper.equity)
             self.log.warning(
                 f"EXECUTION | PAPER BUY {direction} | price={pred.entry_price:.2f} | "
                 f"qty={pred.num_tokens:.2f} | stake=${pred.stake:.2f} | "

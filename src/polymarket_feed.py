@@ -11,7 +11,6 @@ import json
 import logging
 import os
 import time
-import warnings
 from dataclasses import dataclass
 
 import requests
@@ -54,6 +53,7 @@ class MarketWindow:
     end_ts: int
     active: bool
     closed: bool
+    condition_id: str | None = None
 
 
 def current_window_ts() -> int:
@@ -113,7 +113,7 @@ def fetch_market_window(window_ts: int | None = None) -> MarketWindow | None:
             match = re.search(r"\$([0-9,]+(?:\.[0-9]+)?)", question)
             if match:
                 strike = float(match.group(1).replace(",", ""))
-        except:
+        except Exception:
             pass
 
         return MarketWindow(
@@ -126,6 +126,7 @@ def fetch_market_window(window_ts: int | None = None) -> MarketWindow | None:
             end_ts=window_ts + 300,
             active=market.get("active", False),
             closed=market.get("closed", False),
+            condition_id=market.get("conditionId") or market.get("condition_id"),
         )
     except Exception as e:
         log.error(f"Failed to fetch market window {slug}: {e}")

@@ -39,7 +39,7 @@ Binance Futures WS          Polymarket CLOB V2
 4. **Funding rate** (10%): background bias.
 5. **Confirmation**: at least 2-of-3 directional signals must agree.
 6. **Pricing**: Binary Black-Scholes `P(S_T > K) = N(d_2)`, discount-adjusted.
-7. **Edge gate**: `|FV - market_price| > polymarket_taker_fee + MIN_EDGE (4%)`.
+7. **Edge gate**: `|FV - market_price| > dynamic_clob_fee + MIN_EDGE (4%)`.
 8. **Kelly sizing**: capped at 15% of balance.
 9. **No-trade zone**: final 30s of every 5-min window.
 10. **Staleness panic**: halt if Binance→engine lag > 500ms.
@@ -49,7 +49,7 @@ Binance Futures WS          Polymarket CLOB V2
 | Phase | Status | Goal |
 |-------|--------|------|
 | 0 — Truth & cleanup | ✅ Done | Delete dead code, fix FAIL_REPORT items, honest docs |
-| 1 — V2 migration | 🔴 Urgent | Migrate to py-clob-client-v2, pUSD collateral, V2 signing |
+| 1 — V2 migration | 🟡 In progress | py-clob-client-v2, dynamic fee lookup, pUSD preflight |
 | 2 — Honest backtest | ⏳ Pending | Real L2 recorder; CLOB-replay executor with slippage |
 | 3 — Shadow validation | ⏳ Pending | ≥10 days log-only; Sharpe ≥ 1.0 gate before live |
 | 4 — Real exec wiring | ⏳ Pending | Nautilus exec-client lifecycle, fill tracking |
@@ -78,8 +78,8 @@ pyright .
 uv run pytest tests/ -v
 ```
 
-## Fee schedule (Polymarket V2, 2026)
+## Fee Handling (Polymarket CLOB V2)
 
-Taker fee: `1.56% × 4 × p × (1-p)` — peaks at **1.56%** at p=0.50, approaches 0 at extremes. Edge is defined as `|FV - price| > taker_fee + 4%` (MIN_EDGE).
+Fees are fetched per token/market through the CLOB client before V3 evaluates edge. The bot uses market info fee fields when available, falling back to the token fee-rate endpoint. Edge is defined as `|FV - price| > dynamic_clob_fee + 4%` (MIN_EDGE). If fee parameters cannot be fetched, V3 skips the trade.
 
 > **Warning**: 97% of Polymarket traders lose money (The Block, 2026). Realistic target for a profitable bot: Sharpe 1.5–3, ~1–5% monthly net of fees. Shadow validate before deploying any capital.

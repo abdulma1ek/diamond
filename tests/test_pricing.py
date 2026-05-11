@@ -1,5 +1,4 @@
 import pytest
-from math import exp
 
 from src.pricing import (
     FeeOptimizer,
@@ -9,38 +8,56 @@ from src.pricing import (
     T_5MIN,
     polymarket_fee,
     net_edge,
+    taker_adjusted_edge,
 )
 
 
 class TestPolymarketFee:
     def test_fee_at_50c(self):
-        """Fee at 50c: base_fee=0.0315 → 0.0315 * 4 * 0.5 * 0.5 = 0.0315 (spec max 3.15%)."""
-        assert float(polymarket_fee(0.50)) == pytest.approx(0.0315)
+        """Default crypto fee at 50c: 0.07 * 0.5 * 0.5 = 0.0175."""
+        assert float(polymarket_fee(0.50)) == pytest.approx(0.0175)
 
     def test_fee_at_extremes(self):
-        """Fee at extremes (0.44% min) should be very low."""
-        assert float(polymarket_fee(0.01)) < 0.005
-        assert float(polymarket_fee(0.99)) < 0.005
+        """Fee approaches zero at extremes."""
+        assert float(polymarket_fee(0.01)) < 0.001
+        assert float(polymarket_fee(0.99)) < 0.001
 
     def test_fee_symmetric(self):
         """Fee curve should be symmetric around 0.5."""
         assert float(polymarket_fee(0.3)) == pytest.approx(float(polymarket_fee(0.7)))
 
+    def test_fee_exponent(self):
+        """Market fee exponent comes from CLOB market info."""
+        assert float(polymarket_fee(0.50, fee_rate=0.07, fee_exponent=2)) == pytest.approx(0.004375)
+
 
 class TestNetEdge:
     def test_net_edge_profitable(self):
-        """10% gross edge minus 3.15% fee at 50c should be positive (~6.85%)."""
+        """10% gross edge minus 1.75% fee at 50c should be positive (~8.25%)."""
         # gross = 0.60 - 0.50 = 0.10
-        # fee(0.50) = 0.0315
-        # net = 0.10 - 0.0315 = 0.0685
-        assert net_edge(0.60, 0.50) == pytest.approx(0.0685)
+        # fee(0.50) = 0.0175
+        # net = 0.10 - 0.0175 = 0.0825
+        assert net_edge(0.60, 0.50) == pytest.approx(0.0825)
 
     def test_net_edge_unprofitable(self):
-        """2% gross edge minus 3.15% fee at 50c should be negative (~-1.15%)."""
+        """1% gross edge minus 1.75% fee at 50c should be negative."""
         # gross = 0.52 - 0.50 = 0.02
-        # fee(0.50) = 0.0315
-        # net = 0.02 - 0.0315 = -0.0115
-        assert net_edge(0.52, 0.50) < 0
+        # fee(0.50) = 0.0175
+        assert net_edge(0.51, 0.50) < 0
+
+
+class TestTakerAdjustedEdge:
+    def test_positive_directional_edge(self):
+        """Buy edge is positive only when fair value clears price, fee, and buffer."""
+        assert float(taker_adjusted_edge(0.60, 0.50, min_edge=0.05)) == pytest.approx(
+            0.0325
+        )
+
+    def test_overpriced_token_is_not_tradeable(self):
+        """A strong model disagreement in the other direction must not pass the gate."""
+        assert float(taker_adjusted_edge(0.40, 0.50, min_edge=0.05)) == pytest.approx(
+            -0.1675
+        )
 
 
 class TestFairValueYes:
@@ -127,10 +144,10 @@ class TestEdge:
 
 class TestFeeOptimizer:
     def test_required_edge_at_50c(self):
-        """At 50c: required = fee(0.50) + base_min_edge = 0.0315 + 0.05."""
+        """At 50c: required = fee(0.50) + base_min_edge = 0.0175 + 0.05."""
         opt = FeeOptimizer(base_min_edge=0.05)
         req = float(opt.required_edge(0.50))
-        assert req == pytest.approx(0.0315 + 0.05)
+        assert req == pytest.approx(0.0175 + 0.05)
 
     def test_required_edge_longshot(self):
         """Longshot (<15%): adj_min = 0.075 (1.5×); fee is lower at extremes."""
@@ -139,12 +156,12 @@ class TestFeeOptimizer:
         assert req == pytest.approx(float(polymarket_fee(0.10)) + 0.075)
 
     def test_is_tradeable_sufficient_edge(self):
-        """10% gross edge at 50c is tradeable (req ~8.15%)."""
+        """10% gross edge at 50c is tradeable."""
         opt = FeeOptimizer(base_min_edge=0.05)
         assert opt.is_tradeable(0.60, 0.50) is True
 
     def test_is_tradeable_insufficient_edge(self):
-        """2% gross edge at 50c is not tradeable (req ~8.15%)."""
+        """2% gross edge at 50c is not tradeable."""
         opt = FeeOptimizer(base_min_edge=0.05)
         assert opt.is_tradeable(0.52, 0.50) is False
 

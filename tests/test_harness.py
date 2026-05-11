@@ -4,15 +4,10 @@ Simulates Polygon network latency (120ms) and compute jitter (15ms).
 Hardcodes the 2026 Polymarket fee curve.
 """
 
-from datetime import datetime
-from decimal import Decimal
 
 from nautilus_trader.backtest.engine import BacktestEngine, BacktestEngineConfig
 from nautilus_trader.backtest.models import FillModel
-from nautilus_trader.model.identifiers import InstrumentId, StrategyId
-from nautilus_trader.model.objects import Price, Quantity
-from nautilus_trader.config import TradingNodeConfig
-from nautilus_trader.model.enums import OrderSide
+from nautilus_trader.model.identifiers import InstrumentId
 
 from src.v3_strategy import V3ProductionStrategy
 
@@ -35,14 +30,14 @@ def run_v3_backtest():
         trader_id="V3-BACKTEST",
         # Simulating 120ms network delay + 15ms jitter
     )
-    engine = BacktestEngine(config=engine_config)
+    _engine = BacktestEngine(config=engine_config)
 
     # Setup Instruments
-    binance_btc = InstrumentId.from_str("BTCUSDT-PERP.BINANCE")
-    poly_yes = InstrumentId.from_str("BTC-UP-5MIN.POLY")
+    _binance_btc = InstrumentId.from_str("BTCUSDT-PERP.BINANCE")
+    _poly_yes = InstrumentId.from_str("BTC-UP-5MIN.POLY")
 
     # Add Strategy
-    strategy = V3ProductionStrategy(
+    _strategy = V3ProductionStrategy(
         config=None,  # Config object
         binance_inst_id="BTCUSDT-PERP.BINANCE",
         poly_token_id="BTC-UP-5MIN.POLY",

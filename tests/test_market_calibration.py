@@ -2,8 +2,6 @@
 
 import pytest
 from decimal import Decimal
-from unittest.mock import patch
-from datetime import timezone
 
 from src.market_calibration import (
     CalibrationAdjuster,

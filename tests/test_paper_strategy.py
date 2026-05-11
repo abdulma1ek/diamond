@@ -61,9 +61,7 @@ class TestPaperTradingStrategy(unittest.TestCase):
         mock_fetch.return_value = mock_window
 
         # Act
-        with patch.object(
-            PaperTradingStrategy, "log", new_callable=PropertyMock
-        ) as mock_log:
+        with patch.object(PaperTradingStrategy, "log", new_callable=PropertyMock):
             self.strategy._refresh_market_window()
 
         # Assert
@@ -79,9 +77,7 @@ class TestPaperTradingStrategy(unittest.TestCase):
         self.strategy._settle_count = 9
 
         # Act
-        with patch.object(
-            PaperTradingStrategy, "log", new_callable=PropertyMock
-        ) as mock_log:
+        with patch.object(PaperTradingStrategy, "log", new_callable=PropertyMock):
             self.strategy._on_settle_timer(event=None)
 
         # Assert
@@ -97,9 +93,7 @@ class TestPaperTradingStrategy(unittest.TestCase):
         self.strategy.T = 1.0 / 525600 * 5  # 5 minutes
 
         # Act
-        with patch.object(
-            PaperTradingStrategy, "log", new_callable=PropertyMock
-        ) as mock_log:
+        with patch.object(PaperTradingStrategy, "log", new_callable=PropertyMock):
             self.strategy._price_and_log(direction="YES", signal_score=0.4)
 
         # Assert
@@ -127,9 +121,7 @@ class TestPaperTradingStrategy(unittest.TestCase):
         self.strategy.risk_manager.current_balance = Decimal("100.0")
 
         # Act
-        with patch.object(
-            PaperTradingStrategy, "log", new_callable=PropertyMock
-        ) as mock_log:
+        with patch.object(PaperTradingStrategy, "log", new_callable=PropertyMock):
             self.strategy._price_and_log(direction="YES", signal_score=0.4)
 
         # Assert
@@ -157,9 +149,7 @@ class TestPaperTradingStrategy(unittest.TestCase):
         )
 
         # Act
-        with patch.object(
-            PaperTradingStrategy, "log", new_callable=PropertyMock
-        ) as mock_log:
+        with patch.object(PaperTradingStrategy, "log", new_callable=PropertyMock):
             self.strategy._price_and_log(direction="NO", signal_score=-0.4)
 
         # Assert

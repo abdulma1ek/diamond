@@ -16,7 +16,7 @@ import argparse
 import asyncio
 import os
 import signal
-import sys
+from decimal import Decimal
 
 # Load .env FIRST — before any src.* imports so POLYMARKET_SSL_VERIFY
 # is available when module-level code in those modules reads it.
@@ -41,20 +41,79 @@ if _ssl_off or _proxy:
         return _orig_send(self, request, **kwargs)
     requests.Session.send = _send_patched
 
-from nautilus_trader.adapters.binance.factories import BinanceLiveDataClientFactory
-from nautilus_trader.live.node import TradingNode
-from nautilus_trader.trading.config import StrategyConfig
 
-from src.config import get_trading_config, get_polymarket_executor
-from src.polymarket_feed import fetch_current_market
-from src.risk import RiskManager
-from src.log_engine import LogEngine
+def _has_env(name: str) -> bool:
+    return bool(os.getenv(name, "").strip())
 
 
-async def main(balance: float, duration: int):
-    if not os.getenv("BINANCE_API_KEY") or not os.getenv("BINANCE_API_SECRET"):
-        print("Error: BINANCE_API_KEY and/or BINANCE_API_SECRET not found in .env")
-        sys.exit(1)
+def _print_live_preflight(executor, min_balance: Decimal) -> dict:
+    result = executor.preflight_live_trading(min_pusd_balance=min_balance)
+    print("  Live preflight:    READY" if result.ready else "  Live preflight:    NOT READY (paper demo unaffected)")
+    for warning in result.warnings:
+        print(f"                     WARN: {warning}")
+    for error in result.errors:
+        print(f"                     ERR:  {error}")
+    if result.collateral:
+        print(
+            f"                     pUSD balance={result.collateral.balance} "
+            f"allowance={result.collateral.allowance}"
+        )
+    return {
+        "ready": result.ready,
+        "errors": list(result.errors),
+        "warnings": list(result.warnings),
+        "pusd_balance": float(result.collateral.balance) if result.collateral else None,
+        "pusd_allowance": float(result.collateral.allowance) if result.collateral else None,
+    }
+
+
+def _print_fee_snapshot(executor, current) -> dict:
+    if current is None:
+        print("  Fee snapshot:      pending (no market resolved yet)")
+        return {"status": "pending"}
+
+    yes_fee = executor.get_fee_parameters(
+        current.yes_token_id,
+        condition_id=current.condition_id,
+    )
+    no_fee = executor.get_fee_parameters(
+        current.no_token_id,
+        condition_id=current.condition_id,
+    )
+
+    if yes_fee is None or no_fee is None:
+        print("  Fee snapshot:      unavailable (signals will skip until fetched)")
+        return {"status": "unavailable"}
+
+    print(
+        "  Fee snapshot:      "
+        f"YES rate={yes_fee.fee_rate} exp={yes_fee.fee_exponent} src={yes_fee.source} | "
+        f"NO rate={no_fee.fee_rate} exp={no_fee.fee_exponent} src={no_fee.source}"
+    )
+    return {
+        "status": "ok",
+        "yes": {
+            "fee_rate": float(yes_fee.fee_rate),
+            "fee_exponent": float(yes_fee.fee_exponent),
+            "source": yes_fee.source,
+        },
+        "no": {
+            "fee_rate": float(no_fee.fee_rate),
+            "fee_exponent": float(no_fee.fee_exponent),
+            "source": no_fee.source,
+        },
+    }
+
+
+async def main(balance: float, duration: int, live_preflight: bool):
+    from nautilus_trader.adapters.binance.factories import BinanceLiveDataClientFactory
+    from nautilus_trader.live.node import TradingNode
+    from nautilus_trader.trading.config import StrategyConfig
+
+    from src.config import get_trading_config, get_polymarket_executor
+    from src.polymarket_feed import fetch_current_market
+    from src.risk import RiskManager
+    from src.log_engine import LogEngine
 
     # Polymarket executor (read-only — no orders placed)
     executor = get_polymarket_executor()
@@ -70,21 +129,30 @@ async def main(balance: float, duration: int):
         print(f"  Duration:          {duration}s ({duration // 60} min)")
     else:
         print("  Duration:          indefinite (Ctrl+C to stop)")
-    print(f"  Binance data:      BTCUSDT-PERP (live)")
-    if executor:
-        print(f"  Polymarket:        CONNECTED (read-only)")
+    if _has_env("BINANCE_API_KEY") and _has_env("BINANCE_API_SECRET"):
+        print("  Binance data:      BTCUSDT-PERP (live, env credentials present)")
     else:
-        print(f"  Polymarket:        OFFLINE (using model prices)")
+        print("  Binance data:      BTCUSDT-PERP (live public-data fallback)")
+    if executor:
+        print("  Polymarket:        CONNECTED (read-only)")
+    else:
+        print("  Polymarket:        OFFLINE (using model prices)")
     if current:
         print(f"  Current market:    {current.question}")
     else:
-        print(f"  Current market:    (fetching on start...)")
-    print(f"  Token resolution:  DYNAMIC (auto-rotates every 5 min)")
-    print(f"  Orders:            SIMULATED ONLY — no real money")
-    print(f"  Dashboard:         streamlit run dashboard.py")
-    print(f"  Logs:              logs/thinking.jsonl (model reasoning)")
-    print(f"                     logs/technical.jsonl (system events)")
-    print(f"                     logs/trades.jsonl (trade ledger)")
+        print("  Current market:    (fetching on start...)")
+    fee_snapshot = _print_fee_snapshot(executor, current) if executor else {"status": "offline"}
+    preflight_snapshot = {"status": "skipped"}
+    if live_preflight and executor:
+        preflight_snapshot = _print_live_preflight(executor, Decimal(str(balance)))
+    elif not live_preflight:
+        print("  Live preflight:    skipped by flag (paper demo unaffected)")
+    print("  Token resolution:  DYNAMIC (auto-rotates every 5 min)")
+    print("  Orders:            SIMULATED ONLY — no real money")
+    print("  Dashboard:         streamlit run dashboard.py")
+    print("  Logs:              logs/thinking.jsonl (model reasoning)")
+    print("                     logs/technical.jsonl (system events)")
+    print("                     logs/trades.jsonl (trade ledger)")
     print("=" * 60)
     print()
 
@@ -102,8 +170,6 @@ async def main(balance: float, duration: int):
     poly_actor = PolymarketWSSActor(asset_ids=asset_ids)
     node.trader.add_actor(poly_actor)
 
-    from decimal import Decimal
-
     decimal_balance = Decimal(str(balance))
 
     risk_manager = RiskManager()
@@ -117,6 +183,8 @@ async def main(balance: float, duration: int):
             "duration": duration,
             "polymarket": "connected" if executor else "offline",
             "market": current.question if current else "pending",
+            "fee_snapshot": fee_snapshot,
+            "live_preflight": preflight_snapshot,
         },
     )
 
@@ -130,11 +198,13 @@ async def main(balance: float, duration: int):
         polymarket_actor=poly_actor,
         risk_manager=risk_manager,
         log_engine=log_engine,
+        staleness_panic=False,
     )
 
     node.build()
     node.trader.add_strategy(strategy)
 
+    node_task = None
     try:
         # run_async blocks forever (awaits engine queue tasks),
         # so launch it as a background task and control duration ourselves.
@@ -154,6 +224,8 @@ async def main(balance: float, duration: int):
     except (KeyboardInterrupt, asyncio.CancelledError):
         print("\nStopping...")
     finally:
+        await poly_actor.shutdown()
+
         # Graceful shutdown of the trading node
         await node.stop_async()
 
@@ -169,6 +241,12 @@ async def main(balance: float, duration: int):
         node.dispose()
 
         # Final scoreboard
+        print("\n  Demo Metrics:")
+        print(f"  Signals evaluated: {strategy.total_signals}")
+        print(f"  Paper trades:      {len(strategy.paper.predictions)}")
+        print(f"  Trades skipped:    {strategy.trades_skipped}")
+        print(f"  Final status:      {strategy._state.engine_status}")
+        print()
         print(strategy.paper.get_scoreboard())
         if strategy.paper.predictions:
             print("\n  Full Trade History:")
@@ -204,10 +282,15 @@ if __name__ == "__main__":
         default=3600,
         help="Run duration in seconds (0 = indefinite)",
     )
+    parser.add_argument(
+        "--live-preflight",
+        action="store_true",
+        help="Run read-only pUSD/API readiness checks before the paper demo",
+    )
     args = parser.parse_args()
 
     try:
-        asyncio.run(main(args.balance, args.duration))
+        asyncio.run(main(args.balance, args.duration, args.live_preflight))
     except RuntimeError as e:
         if str(e) != "Event loop stopped before Future completed.":
             raise

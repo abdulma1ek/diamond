@@ -168,9 +168,7 @@ class TestComputeRealizedVol:
         """Vol should scale with sqrt(525600) for 1-min bars."""
         closes = [100.0, 101.0]
         vol = compute_realized_vol(closes)
-        log_ret = log(101.0 / 100.0)
-        # Single return, mean = log_ret, variance = 0 (only one return)
-        # Actually with 1 return: mean = log_ret, variance = 0
+        # Single return means variance is 0.
         assert vol == pytest.approx(0.0)  # Single return has zero variance
 
 

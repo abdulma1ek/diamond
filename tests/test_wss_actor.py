@@ -1,13 +1,19 @@
 import asyncio
 import json
 import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
-from decimal import Decimal
+from unittest.mock import AsyncMock, MagicMock
 
-from nautilus_trader.model.identifiers import InstrumentId
 from nautilus_trader.model.book import OrderBook
 
 from src.polymarket_wss import PolymarketWSSActor
+
+
+def test_wss_subscription_message_uses_v2_assets_ids_key():
+    msg = PolymarketWSSActor._subscription_message(["asset1", "asset2"])
+
+    assert msg["type"] == "market"
+    assert msg["assets_ids"] == ["asset1", "asset2"]
+    assert "asset_ids" not in msg
 
 
 @pytest.mark.asyncio

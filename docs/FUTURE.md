@@ -4,8 +4,8 @@ Features listed here are **planned but not built**. Do not treat them as active 
 
 | Feature | Phase | Notes |
 |---------|-------|-------|
-| Polymarket CLOB V2 execution | Phase 1 | V1 client broken since 2026-04-28 cutover. Needs py-clob-client-v2 + pUSD wrap(). |
-| pUSD collateral onramp | Phase 1 | `wrap()` call on Collateral Onramp contract required for API operators. |
+| Polymarket CLOB V2 execution | Phase 1 | py-clob-client-v2 scaffolding exists. Dynamic fee lookup and pUSD/API preflight are in place; live fill/reconciliation still pending. |
+| pUSD collateral onramp | Phase 1 | Preflight detects missing pUSD balance/allowance. `wrap()` call on Collateral Onramp contract is still required for API operators. |
 | FastLane Atlas MEV bundles | Deferred | FastLane Atlas acquired by Chainlink Jan 2026; merging into Chainlink SVR. Re-evaluate after SVR docs stabilise. |
 | Chainlink Data Streams custom integration | Deferred | Polymarket already settles via Chainlink. No need to mirror unless we need oracle-timing signals (unlikely post-30s no-trade zone). |
 | Calibration filters active in V3 signal path | Phase 3+ | CalibrationAdjuster, HourlySignalFilter, LongshotBiasFilter exist in market_calibration.py and are used by the parent SignalGenerationStrategy but bypassed by V3's own edge gate. Enable only if Phase 3 shadow data shows they improve Sharpe. |

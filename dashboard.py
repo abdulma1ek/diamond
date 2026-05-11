@@ -1,569 +1,1116 @@
-import streamlit as st
-import pandas as pd
-import plotly.graph_objects as go
+"""Minimal live dashboard for Diamond paper trading decisions."""
+
+from __future__ import annotations
+
+import html
 import time
 from datetime import datetime
+from typing import Any
+from urllib.parse import urlencode
+
+import streamlit as st
 
 from src.dashboard_api import (
-    get_model_state,
-    is_bot_running,
-    get_latest_evaluations,
-    get_decisions,
-    get_settled_trades,
-    get_open_trades,
-    get_system_logs,
-    get_technical_events,
     compute_performance,
-    get_signal_timeseries,
-    get_trade_annotations,
-    get_balance_history,
+    get_decisions,
+    get_latest_evaluations,
+    get_model_state,
+    get_open_trades,
+    get_settlements,
+    is_bot_running,
 )
+from src.polymarket_feed import current_window_ts
 
-# --- Page Config ---
+
 st.set_page_config(
-    page_title="DIAMOND v3.0 | LIVE",
-    page_icon="terminal",
+    page_title="Diamond Core",
+    page_icon="DI",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 
-# --- Styling ---
-st.markdown(
-    """
+
+CSS = """
 <style>
-    /* Global Background and Text */
-    .stApp {
-        background-color: #0a0a0a;
-        color: #00e5ff;
-        font-family: 'IBM Plex Mono', 'JetBrains Mono', Courier, monospace;
-    }
-    
-    /* Hide top bar and footer */
-    header {visibility: hidden;}
-    footer {visibility: hidden;}
+:root {
+    --bg: #020509;
+    --panel: rgba(6, 18, 24, 0.9);
+    --panel-soft: rgba(9, 25, 32, 0.76);
+    --line: rgba(185, 245, 255, 0.2);
+    --line-strong: rgba(210, 250, 255, 0.55);
+    --text: #f3feff;
+    --muted: #83a9b0;
+    --ice: #e8fbff;
+    --cyan: #87f7ff;
+    --blue: #43a7ff;
+    --green: #86f5b2;
+    --amber: #ffd66b;
+    --red: #ff6d8d;
+}
 
-    /* Typography & Colors */
-    h1, h2, h3, h4, p, div, span, label {
-        font-family: 'IBM Plex Mono', 'JetBrains Mono', Courier, monospace !important;
-    }
-    .text-green { color: #00ff41; text-shadow: 0 0 5px rgba(0,255,65,0.4); }
-    .text-amber { color: #ffb000; text-shadow: 0 0 5px rgba(255,176,0,0.4); }
-    .text-red { color: #ff073a; text-shadow: 0 0 5px rgba(255,7,58,0.4); }
-    .text-cyan { color: #00e5ff; }
-    .text-dim { color: #555555; }
+.stApp {
+    background:
+        linear-gradient(135deg, rgba(4, 13, 20, 0.96), rgba(2, 5, 9, 1)),
+        linear-gradient(90deg, transparent 0, rgba(185, 245, 255, 0.04) 50%, transparent 100%),
+        repeating-linear-gradient(
+            0deg,
+            rgba(185, 245, 255, 0.032) 0,
+            rgba(185, 245, 255, 0.032) 1px,
+            transparent 1px,
+            transparent 36px
+        );
+    color: var(--text);
+    font-family: Inter, system-ui, sans-serif;
+}
 
-    /* ASCII Borders & Boxes */
-    .ascii-box {
-        border: 1px solid #333;
-        padding: 15px;
-        border-radius: 2px;
-        background-color: #0f0f0f;
-        margin-bottom: 15px;
-    }
-    
-    .status-bar {
-        border: 1px solid #333;
-        padding: 10px 15px;
-        background-color: #0a0a0a;
-        margin-bottom: 20px;
-        font-weight: bold;
-        display: flex;
-        justify-content: space-between;
+.block-container {
+    padding: 1.2rem 1.8rem 1.4rem;
+    max-width: 1600px;
+}
+
+#MainMenu, footer, header, [data-testid="stDecoration"] {
+    display: none;
+}
+
+[data-testid="stSidebar"] {
+    background: #03090d;
+    border-right: 1px solid var(--line);
+}
+
+h1, h2, h3, p {
+    letter-spacing: 0;
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border: 1px solid var(--line);
+    background: rgba(6, 13, 13, 0.82);
+    padding: 0.8rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.brand {
+    display: flex;
+    align-items: baseline;
+    gap: 0.8rem;
+}
+
+.brand-title {
+    font-size: clamp(1.35rem, 2.3vw, 2.1rem);
+    font-weight: 800;
+    line-height: 1;
+    color: var(--ice);
+    text-shadow: 0 0 16px rgba(135, 247, 255, 0.2);
+}
+
+.brand-sub {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.status {
+    border: 1px solid var(--line-strong);
+    color: var(--cyan);
+    padding: 0.35rem 0.6rem;
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.status.offline {
+    color: var(--amber);
+    border-color: rgba(244, 193, 93, 0.38);
+}
+
+.metric-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.metric {
+    border: 1px solid var(--line);
+    background: var(--panel-soft);
+    padding: 0.75rem;
+    min-height: 84px;
+}
+
+.metric-label {
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.metric-value {
+    font-size: clamp(1.1rem, 1.8vw, 1.55rem);
+    font-weight: 800;
+    margin-top: 0.25rem;
+    white-space: nowrap;
+}
+
+.metric-foot {
+    color: var(--muted);
+    font-size: 0.75rem;
+    margin-top: 0.2rem;
+}
+
+.section-title {
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    margin: 0.1rem 0 0.55rem;
+}
+
+.core-wrap {
+    border: 1px solid var(--line);
+    background:
+        linear-gradient(135deg, rgba(11, 37, 49, 0.9), rgba(3, 8, 13, 0.9)),
+        repeating-linear-gradient(
+            45deg,
+            rgba(232, 251, 255, 0.035) 0,
+            rgba(232, 251, 255, 0.035) 1px,
+            transparent 1px,
+            transparent 42px
+        );
+    min-height: 575px;
+    padding: 1rem;
+    display: grid;
+    place-items: center;
+    position: relative;
+    overflow: hidden;
+}
+
+.core-wrap::before,
+.core-wrap::after {
+    content: "";
+    position: absolute;
+    inset: 1.1rem;
+    border: 1px solid rgba(94, 234, 212, 0.12);
+    pointer-events: none;
+}
+
+.core-wrap::after {
+    inset: 2.2rem;
+    border-color: rgba(67, 167, 255, 0.14);
+    transform: skew(-4deg);
+}
+
+.core-node {
+    width: min(420px, 85%);
+    aspect-ratio: 1;
+    clip-path: polygon(50% 0, 94% 31%, 77% 100%, 23% 100%, 6% 31%);
+    border: 1px solid var(--line-strong);
+    background:
+        linear-gradient(120deg, transparent 0 24%, rgba(232, 251, 255, 0.11) 24% 25%, transparent 25% 50%, rgba(135, 247, 255, 0.1) 50% 51%, transparent 51%),
+        linear-gradient(60deg, rgba(135, 247, 255, 0.1), rgba(67, 167, 255, 0.05)),
+        rgba(3, 9, 13, 0.97);
+    display: grid;
+    place-items: center;
+    text-align: center;
+    padding: 1.2rem;
+    box-shadow: inset 0 0 110px rgba(135, 247, 255, 0.08);
+    z-index: 1;
+}
+
+.core-kicker {
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.core-direction {
+    color: var(--ice);
+    font-size: clamp(2.2rem, 5.5vw, 5rem);
+    font-weight: 900;
+    line-height: 0.95;
+    margin: 0.55rem 0 0.2rem;
+    text-shadow: 0 0 22px rgba(135, 247, 255, 0.24);
+}
+
+.core-score {
+    color: var(--text);
+    font-size: clamp(1rem, 1.9vw, 1.5rem);
+    font-weight: 800;
+}
+
+.core-subgrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55rem;
+    width: 100%;
+    margin-top: 1rem;
+}
+
+.core-stat {
+    border-top: 1px solid var(--line);
+    padding-top: 0.55rem;
+}
+
+.core-stat span {
+    display: block;
+    color: var(--muted);
+    font-size: 0.65rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.core-stat strong {
+    display: block;
+    font-size: 0.92rem;
+    margin-top: 0.15rem;
+}
+
+.panel {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    padding: 0.85rem;
+    margin-bottom: 0.8rem;
+}
+
+.panel.highlight {
+    border-color: var(--line-strong);
+    background:
+        linear-gradient(135deg, rgba(185, 245, 255, 0.08), rgba(67, 167, 255, 0.03)),
+        var(--panel);
+}
+
+.feed-grid,
+.factor-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+}
+
+.feed-cell,
+.factor {
+    border: 1px solid rgba(185, 245, 255, 0.14);
+    background: rgba(2, 7, 11, 0.62);
+    padding: 0.62rem;
+    min-height: 70px;
+}
+
+.feed-cell.wide {
+    grid-column: 1 / -1;
+}
+
+.feed-cell span,
+.factor span {
+    color: var(--muted);
+    display: block;
+    font-size: 0.64rem;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.feed-cell strong,
+.factor strong {
+    color: var(--ice);
+    display: block;
+    font-size: 1rem;
+    margin-top: 0.16rem;
+}
+
+.feed-cell small,
+.factor small {
+    color: var(--muted);
+    display: block;
+    font-size: 0.72rem;
+    margin-top: 0.15rem;
+}
+
+.why-text {
+    color: var(--text);
+    font-size: 0.88rem;
+    line-height: 1.48;
+}
+
+.why-title {
+    color: var(--ice);
+    font-size: 1.15rem;
+    font-weight: 900;
+    margin-bottom: 0.35rem;
+}
+
+.decision {
+    border-left: 2px solid var(--line-strong);
+    background: rgba(8, 18, 18, 0.8);
+    padding: 0.78rem;
+    margin-bottom: 0.62rem;
+}
+
+.decision.trade {
+    border-left-color: var(--green);
+}
+
+.decision.skip {
+    border-left-color: var(--amber);
+}
+
+.decision.cooldown {
+    border-left-color: var(--muted);
+}
+
+.decision-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.8rem;
+}
+
+.decision-title {
+    font-size: 0.95rem;
+    font-weight: 900;
+}
+
+.decision-time {
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    white-space: nowrap;
+}
+
+.decision-reason {
+    color: var(--text);
+    font-size: 0.78rem;
+    margin-top: 0.35rem;
+}
+
+.decision-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
+    margin-top: 0.55rem;
+}
+
+.kv {
+    border-top: 1px solid rgba(94, 234, 212, 0.12);
+    padding-top: 0.35rem;
+}
+
+.kv span {
+    display: block;
+    color: var(--muted);
+    font-size: 0.61rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.kv strong {
+    display: block;
+    color: var(--text);
+    font-size: 0.78rem;
+    margin-top: 0.1rem;
+    overflow-wrap: anywhere;
+}
+
+.terminal {
+    background: rgba(2, 5, 5, 0.94);
+    border: 1px solid rgba(94, 234, 212, 0.16);
+    color: var(--cyan);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    line-height: 1.65;
+    padding: 0.85rem;
+    min-height: 265px;
+    max-height: 380px;
+    overflow: hidden;
+    white-space: pre-wrap;
+}
+
+.bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 78px;
+    border: 1px solid rgba(94, 234, 212, 0.16);
+    background: rgba(2, 5, 5, 0.76);
+    padding: 0.5rem;
+}
+
+.bar {
+    flex: 1;
+    min-width: 3px;
+    background: var(--muted);
+    opacity: 0.85;
+}
+
+.bar.pass.yes {
+    background: var(--green);
+}
+
+.bar.pass.no {
+    background: var(--red);
+}
+
+.bar.flat {
+    background: var(--cyan);
+    opacity: 0.35;
+}
+
+.trade-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0.55rem;
+    align-items: center;
+    border-top: 1px solid rgba(94, 234, 212, 0.12);
+    padding: 0.55rem 0;
+    font-size: 0.78rem;
+}
+
+.trade-side {
+    color: var(--cyan);
+    font-weight: 900;
+}
+
+.trade-meta {
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+.empty {
+    color: var(--muted);
+    border: 1px solid rgba(94, 234, 212, 0.13);
+    background: rgba(2, 5, 5, 0.55);
+    padding: 0.85rem;
+    font-size: 0.82rem;
+}
+
+.ok {
+    color: var(--green);
+}
+
+.warn {
+    color: var(--amber);
+}
+
+.bad {
+    color: var(--red);
+}
+
+@media (max-width: 1100px) {
+    .metric-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    /* Terminal Logs Container */
-    .terminal-log {
-        background-color: #050505;
-        border: 1px solid #222;
-        padding: 10px;
-        font-size: 12px;
-        height: 400px;
-        overflow-y: auto;
-        white-space: pre-wrap;
-        color: #00ff41;
-        line-height: 1.4;
+    .core-wrap {
+        min-height: 440px;
     }
-    
-    /* Blinking Cursor */
-    .cursor {
-        animation: blink 1s step-end infinite;
-    }
-    @keyframes blink {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0; }
+}
+
+@media (max-width: 640px) {
+    .block-container {
+        padding: 0.8rem;
     }
 
-    /* Streamlit overrides */
-    .stTabs [data-baseweb="tab-list"] { gap: 2px; }
-    .stTabs [data-baseweb="tab"] {
-        height: 30px;
-        white-space: pre-wrap;
-        background-color: #1a1a1a;
-        border-radius: 0px 0px 0 0;
-        color: #00e5ff;
-        border: 1px solid #333;
-    }
-    .stTabs [aria-selected="true"] {
-        background-color: #333;
-        color: #00ff41;
-        border-bottom-color: transparent !important;
-    }
-    
-    /* Gauges */
-    .gauge-container {
-        width: 100%;
-        background-color: #1a1a1a;
-        border: 1px solid #333;
-        height: 15px;
-        position: relative;
-        margin-top: 5px;
-    }
-    .gauge-fill {
-        height: 100%;
-        position: absolute;
-        top: 0;
-    }
-    
-    /* Tables */
-    table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 12px;
-    }
-    th, td {
-        border: 1px solid #333;
-        padding: 8px;
-        text-align: right;
-    }
-    th {
-        background-color: #111;
-        color: #00e5ff;
-    }
-    td:first-child, th:first-child {
-        text-align: left;
+    .topbar {
+        align-items: flex-start;
+        flex-direction: column;
     }
 
+    .metric-grid,
+    .feed-grid,
+    .factor-grid,
+    .decision-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .core-node {
+        width: 92%;
+    }
+}
 </style>
-""",
-    unsafe_allow_html=True,
-)
+"""
 
 
-# --- Helpers ---
-def format_ts(ts: float) -> str:
-    if not ts:
-        return "--:--:--"
-    return datetime.fromtimestamp(ts).strftime("%H:%M:%S")
+def main() -> None:
+    st.markdown(CSS, unsafe_allow_html=True)
+
+    with st.sidebar:
+        auto_refresh = st.toggle("Auto refresh", value=True)
+        refresh_seconds = st.slider("Interval", 1, 10, 2)
+        decision_limit = st.slider("Decision depth", 10, 80, 35)
+
+    state = get_model_state()
+    running = is_bot_running()
+    decisions = list(reversed(get_decisions(limit=decision_limit)))
+    evaluations = get_latest_evaluations(limit=60)
+    latest_eval = evaluations[-1] if evaluations else {}
+    open_trades = list(reversed(get_open_trades()))[:8]
+    settlements = list(reversed(get_settlements(limit=8)))
+    performance = compute_performance()
+
+    render_topbar(state, running)
+    render_metrics(state, performance, running)
+
+    left, center, right = st.columns([1.05, 1.42, 1.05], gap="medium")
+
+    with left:
+        render_current_decision(state, decisions[0] if decisions else {}, running)
+        render_decisions(decisions[:7])
+
+    with center:
+        render_core(state, running)
+        render_market_feed(state)
+        render_signal_strip(evaluations)
+
+    with right:
+        render_polymarket_window(state, running)
+        render_signal_factors(state, latest_eval)
+        render_terminal(decisions, settlements)
+        render_open_trades(open_trades, state, running)
+        render_settlements(settlements)
+
+    if auto_refresh:
+        time.sleep(refresh_seconds)
+        st.rerun()
 
 
-def format_dur(seconds: float) -> str:
-    if not seconds:
-        return "--m --s"
-    m, s = divmod(int(seconds), 60)
-    return f"{m}m {s:02d}s"
-
-
-def get_color_class(val: float, threshold: float = 0.0) -> str:
-    if val > threshold:
-        return "text-green"
-    if val < -threshold:
-        return "text-red"
-    return "text-cyan"
-
-
-def draw_horizontal_bar(val: float, min_val: float = -1.0, max_val: float = 1.0) -> str:
-    # Clamp
-    val = max(min_val, min(val, max_val))
-    # Normalize to 0-1
-    range_span = max_val - min_val
-    norm_val = (val - min_val) / range_span
-    pct = norm_val * 100
-
-    color = "#00ff41" if val >= 0 else "#ff073a"
-
-    # Draw from center
-    center_pct = 50
-    if val >= 0:
-        left = center_pct
-        width = pct - center_pct
-    else:
-        left = pct
-        width = center_pct - pct
-
-    return f"""
-    <div class="gauge-container">
-        <div style="position:absolute; left:50%; top:0; bottom:0; width:1px; background:#555;"></div>
-        <div class="gauge-fill" style="left: {left}%; width: {width}%; background-color: {color};"></div>
-    </div>
-    """
-
-
-# --- Data Loading ---
-state = get_model_state()
-running = is_bot_running()
-perf = compute_performance()
-
-# --- Section 1: Top Status Bar ---
-status_col = "text-green" if running else "text-red"
-status_txt = state.get("engine_status", "RUNNING") if running else "OFFLINE"
-
-# Refine status color based on granular status
-if running:
-    if "WAITING" in status_txt:
-        status_col = "text-amber"
-    elif status_txt == "RUNNING":
-        status_col = "text-green"
-
-btc_price = state.get("btc_price", 0.0)
-strike = state.get("strike", 0.0)
-time_left = state.get("time_left_s", 0)
-bal = state.get("balance", 0.0)
-roi = state.get("roi_pct", 0.0)
-pnl = state.get("total_pnl", 0.0)
-uptime = state.get("uptime_s", 0)
-
-st.markdown(
-    f"""
-<div class="status-bar">
-    <span>DIAMOND v3.0</span>
-    <span>STATUS: [<span class="{status_col}">{status_txt}</span>]</span>
-    <span>UPTIME: {format_dur(uptime)}</span>
-</div>
-<div class="status-bar" style="border-top:none; margin-top:-21px;">
-    <span>BTC: <span class="text-cyan">${btc_price:,.2f}</span></span>
-    <span>STRIKE: <span class="text-amber">${strike:,.2f}</span></span>
-    <span>WINDOW: <span class="text-cyan">{format_dur(time_left)}</span> left</span>
-</div>
-<div class="status-bar" style="border-top:none; margin-top:-21px;">
-    <span>BALANCE: <span class="text-cyan">${bal:.2f}</span></span>
-    <span>ROI: <span class="{get_color_class(roi)}">{roi:+.2f}%</span></span>
-    <span>PNL: <span class="{get_color_class(pnl)}">${pnl:+.2f}</span></span>
-</div>
-""",
-    unsafe_allow_html=True,
-)
-
-
-# --- Section 2: Signal Gauges ---
-st.markdown("### ════ SIGNAL TELEMETRY ════")
-col1, col2, col3 = st.columns(3)
-
-with col1:
-    st.markdown('<div class="ascii-box">', unsafe_allow_html=True)
-    st.markdown("**COMPONENTS**")
-
-    obi_raw = state.get("obi_raw", 0.0)
-    obi_ema = state.get("obi_ema", 0.0)
-    cvd_raw = state.get("cvd_raw", 0.0)
-    cvd_ema = state.get("cvd_ema", 0.0)
-    fund = state.get("funding_raw", 0.0)
-
-    st.markdown(
-        f"OBI (EMA: <span class='{get_color_class(obi_ema)}'>{obi_ema:+.4f}</span> | RAW: <span class='text-dim'>{obi_raw:+.4f}</span>)",
-        unsafe_allow_html=True,
-    )
-    st.markdown(draw_horizontal_bar(obi_ema), unsafe_allow_html=True)
-
-    st.markdown(f"CVD (EMA: <span class='{get_color_class(cvd_ema)}'>{cvd_ema:+.4f}</span> | RAW: <span class='text-dim'>{cvd_raw:+.4f}</span>)", unsafe_allow_html=True)
-    st.markdown(draw_horizontal_bar(cvd_ema), unsafe_allow_html=True)
-    
-    mom_ema = state.get("momentum_ema", 0.0)
-    st.markdown(f"MOMENTUM (<span class='{get_color_class(mom_ema)}'>{mom_ema:+.4f}</span>)", unsafe_allow_html=True)
-    st.markdown(draw_horizontal_bar(mom_ema), unsafe_allow_html=True)
-
-    ltb = state.get("large_trade_bias", 0.0)
-    st.markdown(f"WHALE BIAS (<span class='{get_color_class(ltb)}'>{ltb:+.4f}</span>)", unsafe_allow_html=True)
-    st.markdown(draw_horizontal_bar(ltb), unsafe_allow_html=True)
-
-    st.markdown(
-        f"FUNDING BIAS (<span class='{get_color_class(-fund)}'>{-fund * 10000:+.2f}</span>)",
-        unsafe_allow_html=True,
-    )
-    st.markdown(draw_horizontal_bar(-fund * 10000), unsafe_allow_html=True)
-    st.markdown("</div>", unsafe_allow_html=True)
-
-with col2:
-    st.markdown(
-        '<div class="ascii-box" style="text-align:center; height:100%;">',
-        unsafe_allow_html=True,
-    )
-    st.markdown("**COMPOSITE SIGNAL**")
-
-    score = state.get("signal_score", 0.0)
-    thresh = state.get("signal_threshold", 0.0)
-    direc = state.get("signal_direction", "FLAT")
-
-    dir_col = (
-        "text-green" if direc == "YES" else "text-red" if direc == "NO" else "text-dim"
-    )
-
-    st.markdown(
-        f"<h2 style='margin-bottom:0;' class='{get_color_class(score, thresh)}'>{score:+.4f}</h2>",
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        f"<div style='font-size:12px;' class='text-dim'>Threshold: ±{thresh:.4f}</div>",
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        f"<div style='margin-top:15px;'>DIRECTION: [<span class='{dir_col}'>{direc}</span>]</div>",
-        unsafe_allow_html=True,
-    )
-
-    vol = state.get("realized_vol", 0.0)
-    regime = state.get("vol_regime", "UNKNOWN")
-    st.markdown(
-        f"<div style='margin-top:10px; font-size:12px;'>VOLATILITY: {vol:.2f} ({regime})</div>",
-        unsafe_allow_html=True,
-    )
-
-    st.markdown("</div>", unsafe_allow_html=True)
-
-with col3:
-    st.markdown('<div class="ascii-box">', unsafe_allow_html=True)
-    st.markdown("**PRICING & EDGE**")
-
-    fv_yes = state.get("fair_value_yes", 0.5)
-    fv_no = state.get("fair_value_no", 0.5)
-    mkt_yes = state.get("market_yes")
-    mkt_no = state.get("market_no")
-    edge_yes = state.get("edge_yes", 0.0)
-    edge_no = state.get("edge_no", 0.0)
-    src = state.get("price_source", "NONE")
+def render_topbar(state: dict[str, Any], running: bool) -> None:
+    status_class = "status" if running else "status offline"
+    status_text = "online" if running else "waiting"
+    now = datetime.now().strftime("%H:%M:%S")
+    question = safe_text(state.get("market_question") or "No active market")
 
     st.markdown(
         f"""
-    <table>
-        <tr>
-            <th>DIR</th>
-            <th>MODEL FV</th>
-            <th>MARKET</th>
-            <th>EDGE</th>
-        </tr>
-        <tr>
-            <td class="text-green">YES</td>
-            <td>{fv_yes:.4f}</td>
-            <td>{f"${mkt_yes:.2f}" if mkt_yes else "---"}</td>
-            <td class="{get_color_class(edge_yes)}">{edge_yes:+.4f}</td>
-        </tr>
-        <tr>
-            <td class="text-red">NO</td>
-            <td>{fv_no:.4f}</td>
-            <td>{f"${mkt_no:.2f}" if mkt_no else "---"}</td>
-            <td class="{get_color_class(edge_no)}">{edge_no:+.4f}</td>
-        </tr>
-    </table>
-    <div style="margin-top:10px; font-size:12px; text-align:right;" class="text-dim">
-        SOURCE: [{src}]
-    </div>
-    """,
-        unsafe_allow_html=True,
-    )
-    st.markdown("</div>", unsafe_allow_html=True)
-
-
-# --- Section 3: Charts ---
-st.markdown("### ════ TACTICAL DISPLAY ════")
-ts_data = get_signal_timeseries(limit=200)
-if ts_data:
-    df_ts = pd.DataFrame(ts_data)
-    df_ts["dt"] = pd.to_datetime(df_ts["ts"], unit="s")
-
-    fig = go.Figure()
-
-    # Price
-    fig.add_trace(
-        go.Scatter(
-            x=df_ts["dt"],
-            y=df_ts["price"],
-            line=dict(color="#00e5ff", width=1),
-            name="BTC Price",
-        )
-    )
-
-    # Strike
-    if strike > 0:
-        fig.add_hline(
-            y=strike,
-            line_dash="dash",
-            line_color="#ffb000",
-            annotation_text="STRIKE",
-            annotation_position="top right",
-        )
-
-    # Annotations
-    annos = get_trade_annotations()
-    for a in annos:
-        color = "#00ff41" if a["direction"] == "YES" else "#ff073a"
-        symbol = "triangle-up" if a["direction"] == "YES" else "triangle-down"
-        if a["action"] == "TRADE":
-            fig.add_trace(
-                go.Scatter(
-                    x=[pd.to_datetime(a["ts"], unit="s")],
-                    y=[a["price"]],
-                    mode="markers",
-                    marker=dict(
-                        symbol=symbol,
-                        size=12,
-                        color=color,
-                        line=dict(color="#0a0a0a", width=1),
-                    ),
-                    name=f"TRADE {a['direction']}",
-                    hovertext=f"Edge: {a['edge']:+.4f}<br>Reason: {a['reason']}",
-                )
-            )
-
-    fig.update_layout(
-        height=300,
-        margin=dict(l=0, r=0, t=10, b=0),
-        paper_bgcolor="#0a0a0a",
-        plot_bgcolor="#0a0a0a",
-        font=dict(family="monospace", color="#555"),
-        xaxis=dict(showgrid=True, gridcolor="#1a1a1a", gridwidth=1),
-        yaxis=dict(showgrid=True, gridcolor="#1a1a1a", gridwidth=1),
-        showlegend=False,
-    )
-    st.plotly_chart(fig, use_container_width=True)
-else:
-    st.markdown(
-        "<div class='ascii-box' style='text-align:center; color:#555;'>[WAITING FOR TACTICAL DATA...]</div>",
-        unsafe_allow_html=True,
-    )
-
-
-# --- Section 4: Brain / Performance ---
-col_L, col_R = st.columns(2)
-
-with col_L:
-    st.markdown("### ════ MODEL REASONING ════")
-    t1, t2 = st.tabs(["[ DECISIONS ]", "[ EVALUATIONS ]"])
-
-    with t1:
-        decs = get_decisions(limit=20)
-        lines = []
-        for d in reversed(decs):
-            ts_str = format_ts(d.get("ts"))
-            act = d.get("action")
-            if act == "TRADE":
-                c = "text-green"
-                head = f">>> TRADE {d.get('direction')} <<<"
-            elif act == "SKIP":
-                c = "text-amber"
-                head = f"--- SKIP ---"
-            else:
-                c = "text-dim"
-                head = f"~~~ {act} ~~~"
-
-            lines.append(
-                f"<span class='text-dim'>[{ts_str}]</span> <span class='{c}'>{head}</span>"
-            )
-            if act in ("TRADE", "SKIP"):
-                lines.append(
-                    f"  Score: {d.get('score', 0):+.4f} | Thresh: {d.get('threshold', 0):.4f}"
-                )
-                lines.append(
-                    f"  Edge:  {d.get('edge', 0):+.4f} (FV: {d.get('fv', 0):.4f}, Mkt: {d.get('target_price', 0):.4f})"
-                )
-            if "reason" in d:
-                lines.append(f"  Reason: <span class='text-cyan'>{d['reason']}</span>")
-            lines.append("")
-
-        if not lines:
-            lines = ["No decisions logged yet."]
-        st.markdown(
-            f'<div class="terminal-log">{"<br>".join(lines)}<span class="cursor">_</span></div>',
-            unsafe_allow_html=True,
-        )
-
-    with t2:
-        evals = get_latest_evaluations(limit=30)
-        lines = []
-        for e in reversed(evals):
-            ts_str = format_ts(e.get("ts"))
-            sc = e.get("score", 0)
-            c = "text-green" if sc > 0 else "text-red" if sc < 0 else "text-dim"
-            lines.append(
-                f"<span class='text-dim'>[{ts_str}]</span> <span class='{c}'>SCORE: {sc:+.4f}</span> | OBI: {e.get('obi_ema', 0):+.2f} CVD: {e.get('cvd_ema', 0):+.2f} | P: {e.get('price', 0):.1f}"
-            )
-
-        if not lines:
-            lines = ["No evaluations logged yet."]
-        st.markdown(
-            f'<div class="terminal-log" style="font-size:10px;">{"<br>".join(lines)}<span class="cursor">_</span></div>',
-            unsafe_allow_html=True,
-        )
-
-
-with col_R:
-    st.markdown("### ════ SCOREBOARD ════")
-
-    st.markdown(
-        f"""
-    <div class="ascii-box">
-        <table style="font-size:14px;">
-            <tr><td>Total Trades</td><td class="text-cyan">{perf.total_trades}</td></tr>
-            <tr><td>Win Rate</td><td class="text-cyan">{perf.win_rate:.1f}%</td></tr>
-            <tr><td>Total PnL</td><td class="{get_color_class(perf.total_pnl)}">${perf.total_pnl:+.2f}</td></tr>
-            <tr><td>Profit Factor</td><td class="text-cyan">{perf.profit_factor:.2f}</td></tr>
-            <tr><td>Avg PnL/Trade</td><td class="{get_color_class(perf.avg_pnl_per_trade)}">${perf.avg_pnl_per_trade:+.2f}</td></tr>
-            <tr><td>Avg Edge@Entry</td><td class="text-cyan">{perf.avg_edge_at_entry:+.4f}</td></tr>
-            <tr><td>Current Streak</td><td class="text-cyan">{perf.consecutive_wins}W / {perf.consecutive_losses}L</td></tr>
-            <tr><td>Pending Trades</td><td class="text-amber">{perf.pending}</td></tr>
-        </table>
-    </div>
-    """,
-        unsafe_allow_html=True,
-    )
-
-    st.markdown("**RECENT TRADES**")
-    settled = get_settled_trades()
-    if settled:
-        trs = ""
-        for t in reversed(settled[-5:]):
-            c = "text-green" if t.get("correct") else "text-red"
-            trs += f"""
-            <tr>
-                <td>{format_ts(t.get("ts"))}</td>
-                <td>{t.get("direction")}</td>
-                <td>${t.get("entry_price", 0):.2f}</td>
-                <td class="{c}">${t.get("pnl", 0):+.2f}</td>
-            </tr>
-            """
-        st.markdown(
-            f"""
-        <table style="font-size:12px;">
-            <tr><th>TIME</th><th>DIR</th><th>ENTRY</th><th>PNL</th></tr>
-            {trs}
-        </table>
+        <div class="topbar">
+            <div class="brand">
+                <div class="brand-title">DIAMOND</div>
+                <div class="brand-sub">{question}</div>
+            </div>
+            <div style="display:flex; gap:0.6rem; align-items:center;">
+                <div class="{status_class}">{status_text}</div>
+                <div class="status">{now}</div>
+            </div>
+        </div>
         """,
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            "<span class='text-dim'>[NO COMPLETED TRADES]</span>",
-            unsafe_allow_html=True,
-        )
-
-
-# --- Section 7: System Logs ---
-st.markdown("### ════ SYSTEM DIAGNOSTICS ════")
-with st.expander("[ VIEW RAW SYSTEM LOGS ]"):
-    sys_logs = get_system_logs(limit=100)
-    formatted_logs = []
-    for l in reversed(sys_logs):
-        if "[ERROR]" in l:
-            c = "text-red"
-        elif "[WARN]" in l:
-            c = "text-amber"
-        else:
-            c = "text-dim"
-        formatted_logs.append(f"<span class='{c}'>{l.strip()}</span>")
-
-    st.markdown(
-        f'<div class="terminal-log" style="height:300px;">{"<br>".join(formatted_logs)}<span class="cursor">_</span></div>',
         unsafe_allow_html=True,
     )
 
-# Auto-refresh
-time.sleep(2)
-st.rerun()
+
+def render_metrics(state: dict[str, Any], performance: Any, running: bool) -> None:
+    btc = fmt_money(state.get("btc_price"), 2)
+    strike = fmt_money(state.get("strike"), 2)
+    equity = fmt_money(state.get("equity") or state.get("balance"), 2)
+    cash = fmt_money(state.get("balance"), 2)
+    roi = fmt_pct(state.get("roi_pct"), 2)
+    pending = int((state.get("pending") if running else performance.pending) or 0)
+    uptime = fmt_duration(state.get("uptime_s", 0))
+    record = f"{state.get('wins', 0)}W / {state.get('losses', 0)}L / {pending}P"
+    engine_status = safe_text((state.get("engine_status") if running else "stale") or "idle")
+    skipped = int(state.get("trades_skipped") or 0)
+
+    st.markdown(
+        f"""
+        <div class="metric-grid">
+            <div class="metric">
+                <div class="metric-label">Spot / Strike</div>
+                <div class="metric-value">{btc}</div>
+                <div class="metric-foot">K {strike}</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">Equity / Cash</div>
+                <div class="metric-value">{equity}</div>
+                <div class="metric-foot">cash {cash} | ROI {roi}</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">Record</div>
+                <div class="metric-value">{record}</div>
+                <div class="metric-foot">PnL {fmt_money(state.get("total_pnl"), 2)}</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">Runtime</div>
+                <div class="metric-value">{uptime}</div>
+                <div class="metric-foot">{engine_status} | skipped {skipped}</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_core(state: dict[str, Any], running: bool) -> None:
+    direction = safe_text(state.get("signal_direction") or "FLAT")
+    if not running and not state:
+        direction = "IDLE"
+    score = fmt_signed(state.get("signal_score"), 4)
+    threshold = fmt_num(state.get("signal_threshold"), 4)
+    source = safe_text(state.get("price_source") or "none")
+    time_left = fmt_duration(state.get("time_left_s", 0))
+    fv_yes = fmt_prob(state.get("fair_value_yes"))
+    mkt_yes = fmt_price(state.get("market_yes"))
+    edge_yes = fmt_signed(state.get("edge_yes"), 4)
+    open_stake = fmt_money(state.get("open_stake"), 2)
+
+    st.markdown(
+        f"""
+        <div class="core-wrap">
+            <div class="core-node">
+                <div>
+                    <div class="core-kicker">Diamond Core</div>
+                    <div class="core-direction">{direction}</div>
+                    <div class="core-score">score {score} / {threshold}</div>
+                    <div class="core-subgrid">
+                        <div class="core-stat"><span>YES FV</span><strong>{fv_yes}</strong></div>
+                        <div class="core-stat"><span>YES Ask</span><strong>{mkt_yes}</strong></div>
+                        <div class="core-stat"><span>YES Edge</span><strong>{edge_yes}</strong></div>
+                        <div class="core-stat"><span>Source</span><strong>{source}</strong></div>
+                        <div class="core-stat"><span>Window</span><strong>{time_left}</strong></div>
+                        <div class="core-stat"><span>Open Stake</span><strong>{open_stake}</strong></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_signal_strip(evaluations: list[dict[str, Any]]) -> None:
+    bars = []
+    for item in evaluations[-52:]:
+        score = abs(as_float(item.get("score")))
+        height = max(8, min(76, int(score * 95) + 8))
+        direction = str(item.get("direction") or "FLAT").lower()
+        passes = "pass" if item.get("passes") else ""
+        if direction not in {"yes", "no"}:
+            direction = "flat"
+        bars.append(f'<div class="bar {passes} {direction}" style="height:{height}px"></div>')
+
+    if not bars:
+        bars.append('<div class="empty">No signal evaluations yet.</div>')
+
+    st.markdown(
+        f"""
+        <div class="panel" style="margin-top:0.8rem;">
+            <div class="section-title">Signal Trace</div>
+            <div class="bars">{''.join(bars)}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_current_decision(
+    state: dict[str, Any],
+    latest_decision: dict[str, Any],
+    running: bool,
+) -> None:
+    action, reason = current_decision_copy(state, latest_decision, running)
+    direction = safe_text(state.get("signal_direction") or "FLAT")
+    score = fmt_signed(state.get("signal_score"), 4)
+    threshold = fmt_num(state.get("signal_threshold"), 4)
+
+    st.markdown(
+        f"""
+        <div class="panel highlight">
+            <div class="section-title">Current Decision</div>
+            <div class="why-title">{safe_text(action)}</div>
+            <div class="why-text">{safe_text(reason)}</div>
+            <div class="decision-grid" style="margin-top:0.7rem;">
+                <div class="kv"><span>Dir</span><strong>{direction}</strong></div>
+                <div class="kv"><span>Score</span><strong>{score}</strong></div>
+                <div class="kv"><span>Gate</span><strong>{threshold}</strong></div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_market_feed(state: dict[str, Any]) -> None:
+    yes = state.get("market_yes")
+    no = state.get("market_no")
+    fv_yes = state.get("fair_value_yes")
+    fv_no = state.get("fair_value_no")
+
+    st.markdown(
+        f"""
+        <div class="panel highlight" style="margin-top:0.8rem;">
+            <div class="section-title">Price Feed</div>
+            <div class="feed-grid">
+                <div class="feed-cell">
+                    <span>BTC Spot</span>
+                    <strong>{fmt_money(state.get("btc_price"), 2)}</strong>
+                    <small>strike {fmt_money(state.get("strike"), 2)}</small>
+                </div>
+                <div class="feed-cell">
+                    <span>Window</span>
+                    <strong>{fmt_duration(state.get("time_left_s", 0))}</strong>
+                    <small>{safe_text(state.get("price_source") or "no source")}</small>
+                </div>
+                <div class="feed-cell">
+                    <span>YES Ask</span>
+                    <strong>{fmt_price(yes)}</strong>
+                    <small>FV {fmt_prob(fv_yes)} | edge {fmt_signed(state.get("edge_yes"), 4)}</small>
+                </div>
+                <div class="feed-cell">
+                    <span>NO Ask</span>
+                    <strong>{fmt_price(no)}</strong>
+                    <small>FV {fmt_prob(fv_no)} | edge {fmt_signed(state.get("edge_no"), 4)}</small>
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_polymarket_window(state: dict[str, Any], running: bool) -> None:
+    market_url = polymarket_url(state, running)
+    embed_url = polymarket_embed_url(state, running)
+    safe_market_url = safe_text(market_url)
+    safe_embed_url = safe_text(embed_url)
+    st.markdown(
+        f"""
+        <div class="panel">
+            <div class="decision-head">
+                <div class="section-title">Polymarket Live</div>
+                <a class="status" href="{safe_market_url}" target="_blank" rel="noreferrer">Open Market</a>
+            </div>
+            <object
+                data="{safe_embed_url}"
+                type="text/html"
+                style="width:100%;height:340px;border:1px solid rgba(185,245,255,0.14);background:#020509;">
+            </object>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_signal_factors(state: dict[str, Any], latest_eval: dict[str, Any]) -> None:
+    vol = state.get("realized_vol") or latest_eval.get("vol")
+    vol_regime = state.get("vol_regime") or latest_eval.get("vol_regime") or "unknown"
+    factors = [
+        ("OBI", state.get("obi_ema") or latest_eval.get("obi_ema"), "order book imbalance"),
+        ("CVD", state.get("cvd_ema") or latest_eval.get("cvd_ema"), "trade pressure"),
+        (
+            "Momentum",
+            state.get("momentum_ema") or latest_eval.get("momentum_ema"),
+            "micro price drift",
+        ),
+        (
+            "Funding",
+            state.get("funding_raw") or latest_eval.get("funding"),
+            "perp bias",
+        ),
+        (
+            "Large Trade",
+            state.get("large_trade_bias") or latest_eval.get("large_trade_bias"),
+            "block flow",
+        ),
+        ("Vol", vol, safe_text(vol_regime)),
+    ]
+    cells = []
+    for label, value, foot in factors:
+        cells.append(
+            f'<div class="factor"><span>{safe_text(label)}</span>'
+            f"<strong>{fmt_signed(value, 4)}</strong>"
+            f"<small>{safe_text(foot)}</small></div>"
+        )
+
+    st.markdown(
+        f"""
+        <div class="panel">
+            <div class="section-title">Live Inputs</div>
+            <div class="factor-grid">{''.join(cells)}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_decisions(decisions: list[dict[str, Any]]) -> None:
+    cards = "".join(decision_card(item) for item in decisions)
+    if not cards:
+        cards = '<div class="empty">No decisions logged yet.</div>'
+
+    st.markdown(
+        f"""
+        <div class="panel">
+            <div class="section-title">Decision Feed</div>
+            {cards}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def decision_card(decision: dict[str, Any]) -> str:
+    action = safe_text(decision.get("action") or "OBSERVE")
+    action_class = action.lower()
+    direction = safe_text(decision.get("direction") or "")
+    title = decision_title(decision)
+    reason = safe_text(decision.get("reason") or "No reason recorded")
+    ts = fmt_time(decision.get("ts"))
+
+    return (
+        f'<div class="decision {action_class}">'
+        f'<div class="decision-head"><div class="decision-title">{title}</div>'
+        f'<div class="decision-time">{ts}</div></div>'
+        f'<div class="decision-reason">{reason}</div>'
+        '<div class="decision-grid">'
+        f'<div class="kv"><span>Dir</span><strong>{direction or "flat"}</strong></div>'
+        f'<div class="kv"><span>Price</span><strong>{fmt_price(decision.get("target_price"))}</strong></div>'
+        f'<div class="kv"><span>FV</span><strong>{fmt_prob(decision.get("fv"))}</strong></div>'
+        f'<div class="kv"><span>Edge</span><strong>{fmt_signed(decision.get("edge"), 4)}</strong></div>'
+        f'<div class="kv"><span>Score</span><strong>{fmt_signed(decision.get("score"), 4)}</strong></div>'
+        f'<div class="kv"><span>Fee</span><strong>{fmt_price(decision.get("fee"))}</strong></div>'
+        f'<div class="kv"><span>OBI</span><strong>{fmt_signed(decision.get("obi_ema"), 4)}</strong></div>'
+        f'<div class="kv"><span>CVD</span><strong>{fmt_signed(decision.get("cvd_ema"), 4)}</strong></div>'
+        f'<div class="kv"><span>Source</span><strong>{safe_text(decision.get("source") or decision.get("fee_source") or "")}</strong></div>'
+        "</div></div>"
+    )
+
+
+def decision_title(decision: dict[str, Any]) -> str:
+    action = str(decision.get("action") or "OBSERVE").upper()
+    direction = str(decision.get("direction") or "").upper()
+    price = fmt_price(decision.get("target_price"))
+    if action == "TRADE":
+        return safe_text(f"BUY {direction} @ {price}")
+    if action == "SKIP" and direction:
+        return safe_text(f"SKIP {direction} @ {price}")
+    if action == "COOLDOWN":
+        return "COOLDOWN"
+    return safe_text(action)
+
+
+def render_terminal(
+    decisions: list[dict[str, Any]],
+    settlements: list[dict[str, Any]],
+) -> None:
+    lines = []
+    for item in decisions[:14]:
+        lines.append(decision_line(item))
+    for item in settlements[:4]:
+        lines.append(settlement_line(item))
+    if not lines:
+        lines = ["awaiting decision stream"]
+
+    st.markdown(
+        f"""
+        <div class="panel">
+            <div class="section-title">Core Output</div>
+            <div class="terminal">{safe_text(chr(10).join(lines))}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def decision_line(decision: dict[str, Any]) -> str:
+    time_text = fmt_time(decision.get("ts"))
+    action = str(decision.get("action") or "OBSERVE").upper()
+    direction = str(decision.get("direction") or "").upper()
+    price = fmt_price(decision.get("target_price"))
+    edge = fmt_signed(decision.get("edge"), 4)
+    reason = str(decision.get("reason") or "no reason")
+    if direction:
+        return f"{time_text} | {action:<8} | {direction:<3} {price} | edge {edge} | {reason}"
+    return f"{time_text} | {action:<8} | {reason}"
+
+
+def settlement_line(item: dict[str, Any]) -> str:
+    time_text = fmt_time(item.get("ts"))
+    result = "WIN" if item.get("correct") else "LOSS"
+    direction = str(item.get("direction") or "").upper()
+    pnl = fmt_money(item.get("pnl"), 2)
+    move = fmt_signed(item.get("btc_move"), 2)
+    return f"{time_text} | SETTLE   | {result} {direction} | pnl {pnl} | move {move}"
+
+
+def render_open_trades(
+    open_trades: list[dict[str, Any]],
+    state: dict[str, Any],
+    running: bool,
+) -> None:
+    rows = []
+    for trade in open_trades:
+        rows.append(
+            f'<div class="trade-row"><div class="trade-side">'
+            f'{safe_text(trade.get("direction") or "")}</div>'
+            f'<div class="trade-meta">entry {fmt_price(trade.get("entry_price"))} '
+            f'| BTC {fmt_money(trade.get("btc_entry"), 2)}</div>'
+            f'<div>{fmt_money(trade.get("stake"), 2)}</div></div>'
+        )
+
+    if not rows:
+        rows.append('<div class="empty">No open paper positions.</div>')
+
+    pending_count = int((state.get("pending") if running else len(open_trades)) or 0)
+
+    st.markdown(
+        f"""
+        <div class="panel">
+            <div class="section-title">Open Positions</div>
+            <div class="trade-row">
+                <div class="trade-side">PENDING</div>
+                <div class="trade-meta">{pending_count} active</div>
+                <div>{fmt_money(state.get("open_stake"), 2)}</div>
+            </div>
+            {''.join(rows)}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_settlements(settlements: list[dict[str, Any]]) -> None:
+    rows = []
+    for item in settlements[:5]:
+        result_class = "ok" if item.get("correct") else "bad"
+        result = "WIN" if item.get("correct") else "LOSS"
+        rows.append(
+            f'<div class="trade-row"><div class="trade-side {result_class}">{result}</div>'
+            f'<div class="trade-meta">{safe_text(item.get("direction") or "")} '
+            f'| move {fmt_signed(item.get("btc_move"), 2)}</div>'
+            f'<div>{fmt_money(item.get("pnl"), 2)}</div></div>'
+        )
+
+    if not rows:
+        rows.append('<div class="empty">No settlements yet.</div>')
+
+    st.markdown(
+        f"""
+        <div class="panel">
+            <div class="section-title">Settlements</div>
+            {''.join(rows)}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def polymarket_url(state: dict[str, Any], running: bool) -> str:
+    window_ts = polymarket_window_ts(state, running)
+    return f"https://polymarket.com/event/btc-updown-5m-{window_ts}"
+
+
+def polymarket_embed_url(state: dict[str, Any], running: bool) -> str:
+    window_ts = polymarket_window_ts(state, running)
+    params = {
+        "market": f"btc-updown-5m-{window_ts}",
+        "theme": "dark",
+        "volume": "false",
+        "buttons": "false",
+        "border": "true",
+        "width": "400",
+        "height": "340",
+    }
+    return f"https://embed.polymarket.com/market?{urlencode(params)}"
+
+
+def polymarket_window_ts(state: dict[str, Any], running: bool) -> int:
+    window_start = state.get("market_window_start") if running else None
+    try:
+        return int(window_start) if window_start else current_window_ts()
+    except (TypeError, ValueError):
+        return current_window_ts()
+
+
+def current_decision_copy(
+    state: dict[str, Any],
+    latest_decision: dict[str, Any],
+    running: bool,
+) -> tuple[str, str]:
+    if not running:
+        return (
+            "Waiting for live run",
+            "The dashboard is wired, but the bot has not written a fresh state file in the last few seconds.",
+        )
+
+    action = str(latest_decision.get("action") or "").upper()
+    if action == "TRADE":
+        direction = str(latest_decision.get("direction") or "").upper()
+        return f"BUY {direction}", str(latest_decision.get("reason") or "Trade opened")
+    if action == "SKIP":
+        direction = str(latest_decision.get("direction") or "").upper()
+        return f"SKIP {direction}", str(latest_decision.get("reason") or "Gate blocked")
+
+    direction = str(state.get("signal_direction") or "FLAT").upper()
+    score = as_float(state.get("signal_score"))
+    threshold = as_float(state.get("signal_threshold"))
+    passes = bool(state.get("signal_passes"))
+    if passes:
+        return (
+            f"Candidate {direction}",
+            f"Signal score {score:+.4f} cleared threshold {threshold:.4f}; waiting on price, edge, fee, risk, and cooldown gates.",
+        )
+
+    return (
+        "HOLD",
+        f"No order because score {score:+.4f} has not cleared threshold {threshold:.4f}. Current lean is {direction}.",
+    )
+
+
+def safe_text(value: Any) -> str:
+    return html.escape(str(value))
+
+
+def as_float(value: Any, default: float = 0.0) -> float:
+    try:
+        if value is None or value == "":
+            return default
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def fmt_num(value: Any, digits: int = 2) -> str:
+    return f"{as_float(value):.{digits}f}"
+
+
+def fmt_signed(value: Any, digits: int = 2) -> str:
+    number = as_float(value)
+    return f"{number:+.{digits}f}"
+
+
+def fmt_money(value: Any, digits: int = 2) -> str:
+    return f"${as_float(value):,.{digits}f}"
+
+
+def fmt_price(value: Any) -> str:
+    if value is None or value == "":
+        return "--"
+    return f"${as_float(value):.2f}"
+
+
+def fmt_prob(value: Any) -> str:
+    if value is None or value == "":
+        return "--"
+    return f"{as_float(value):.3f}"
+
+
+def fmt_pct(value: Any, digits: int = 1) -> str:
+    return f"{as_float(value):+.{digits}f}%"
+
+
+def fmt_time(value: Any) -> str:
+    timestamp = as_float(value)
+    if timestamp <= 0:
+        return "--:--:--"
+    return datetime.fromtimestamp(timestamp).strftime("%H:%M:%S")
+
+
+def fmt_duration(value: Any) -> str:
+    seconds = max(0, int(as_float(value)))
+    hours, rem = divmod(seconds, 3600)
+    minutes, secs = divmod(rem, 60)
+    if hours:
+        return f"{hours}h {minutes:02d}m"
+    return f"{minutes:02d}:{secs:02d}"
+
+
+if __name__ == "__main__":
+    main()

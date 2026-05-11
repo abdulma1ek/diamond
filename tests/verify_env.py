@@ -14,6 +14,8 @@ try:
     from nautilus_trader.core.uuid import UUID4
     from nautilus_trader.trading.strategy import Strategy
 
+    _ = (TradingNode, TradingNodeConfig, AccountType, Venue, UUID4, Strategy)
+
     print("Successfully imported core NautilusTrader components.")
     print("LogColor from Rust bindings:", LogColor.BLUE)
     print(
@@ -21,7 +23,7 @@ try:
     )
 
 except ImportError as e:
-    print(f"Environment verification failed: Could not import a core component.")
+    print("Environment verification failed: Could not import a core component.")
     print(f"Error: {e}")
     raise
 

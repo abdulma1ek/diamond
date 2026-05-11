@@ -4,13 +4,21 @@ Verifies: import chain, OrderArgsV2 field contract, PolymarketExecutor
 construction, and TradeResult shape. No network calls; no private key needed.
 """
 
-import pytest
 from decimal import Decimal
 
 from py_clob_client_v2 import OrderArgsV2, PartialCreateOrderOptions, OrderType
 from py_clob_client_v2.constants import POLYGON
 
-from src.execution import PolymarketExecutor, TradeResult, OrderBookSnapshot, CLOB_HOST, PUSD_CONTRACT
+from src.execution import (
+    BalanceAllowance,
+    CLOB_HOST,
+    FeeParameters,
+    LivePreflightResult,
+    OrderBookSnapshot,
+    PUSD_CONTRACT,
+    PolymarketExecutor,
+    TradeResult,
+)
 
 
 def test_polygon_chain_id():
@@ -46,7 +54,6 @@ def test_executor_instantiates_without_credentials():
 
 
 def test_executor_clob_host_default():
-    ex = PolymarketExecutor()
     assert CLOB_HOST == "https://clob.polymarket.com"
 
 
@@ -90,3 +97,81 @@ def test_order_args_v2_gtc_defaults():
     assert args.token_id == "0xdeadbeef"
     assert args.expiration == 0
     assert args.side == "BUY"
+
+
+def test_fee_parameters_shape():
+    params = FeeParameters(
+        fee_rate=Decimal("0.07"),
+        fee_exponent=Decimal("1"),
+        fee_rate_bps=700,
+        source="market_info",
+    )
+    assert params.fee_rate == Decimal("0.07")
+    assert params.fee_exponent == Decimal("1")
+    assert params.fee_rate_bps == 700
+
+
+def test_fee_parameters_prefer_market_info():
+    ex = PolymarketExecutor()
+    ex.client.get_clob_market_info = lambda condition_id: {
+        "fd": {"r": 0.07, "e": 1},
+        "tbf": 700,
+    }
+
+    params = ex.get_fee_parameters("0xYES", condition_id="0xCOND")
+
+    assert params is not None
+    assert params.fee_rate == Decimal("0.07")
+    assert params.fee_exponent == Decimal("1")
+    assert params.fee_rate_bps == 700
+    assert params.source == "market_info"
+
+
+def test_fee_parameters_fallback_to_bps():
+    ex = PolymarketExecutor()
+    ex.client.get_fee_rate_bps = lambda token_id: 700
+    ex.client.get_fee_exponent = lambda token_id: 1
+
+    params = ex.get_fee_parameters("0xYES")
+
+    assert params is not None
+    assert params.fee_rate == Decimal("0.07")
+    assert params.fee_exponent == Decimal("1")
+    assert params.source == "fee_rate_bps"
+
+
+def test_calculate_fee_per_share_uses_dynamic_params():
+    ex = PolymarketExecutor()
+    ex.client.get_fee_rate_bps = lambda token_id: 700
+    ex.client.get_fee_exponent = lambda token_id: 1
+
+    fee = ex.calculate_fee_per_share("0xYES", Decimal("0.50"))
+
+    assert fee == Decimal("0.0175")
+
+
+def test_live_preflight_without_credentials_fails_before_network():
+    ex = PolymarketExecutor()
+
+    result = ex.preflight_live_trading()
+
+    assert isinstance(result, LivePreflightResult)
+    assert result.ready is False
+    assert any("PRIVATE_KEY" in err for err in result.errors)
+    assert any("API_KEY" in err for err in result.errors)
+
+
+def test_live_preflight_checks_collateral_balance_and_allowance():
+    ex = PolymarketExecutor(rpc_url="https://polygon.example")
+    ex._has_private_key = True
+    ex._has_api_creds = True
+    ex.get_collateral_balance_allowance = lambda: BalanceAllowance(
+        balance=Decimal("0.5"),
+        allowance=Decimal("10"),
+        raw={"balance": "0.5", "allowance": "10"},
+    )
+
+    result = ex.preflight_live_trading(min_pusd_balance=Decimal("1"))
+
+    assert result.ready is False
+    assert any("pUSD balance" in err for err in result.errors)

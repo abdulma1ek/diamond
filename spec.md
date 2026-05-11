@@ -4,7 +4,7 @@
 
 Automated trading system using NautilusTrader to predict 5-minute BTC up/down outcomes on Polymarket. Uses Binance Futures leading indicators (OBI, CVD, momentum, funding) combined with a Binary Black-Scholes fair-value model to identify edges vs. the Polymarket CLOB price.
 
-**Honest constraint:** At ≥1.56% taker fee at 50c probability, consistent profitable edge is hard. Shadow validate for ≥10 trading days before deploying capital.
+**Honest constraint:** CLOB taker fees are market/category-specific and must be fetched dynamically before edge is trusted. Shadow validate for ≥10 trading days before deploying capital.
 
 ---
 
@@ -44,12 +44,12 @@ where S = Binance spot, K = Polymarket strike, T = time to expiry, σ = 10-bar r
 
 ### Step 2: Fee-adjusted edge gate
 ```
-adj_edge = |FV_yes - market_price| - taker_fee(market_price) - MIN_EDGE
+adj_edge = |FV_yes - market_price| - clob_fee(market_price, market_fee_params) - MIN_EDGE
 
-taker_fee(p) = 1.56% × 4 × p × (1-p)   [peaks 1.56% at p=0.5]
+clob_fee(p) = fee_rate × (p × (1-p)) ^ fee_exponent
 MIN_EDGE = 0.04  (4%)
 ```
-Trade only if `adj_edge > 0`.
+Trade only if dynamic fee parameters are available and `adj_edge > 0`.
 
 ### Step 3: Kelly sizing
 ```
@@ -84,7 +84,7 @@ See `docs/FUTURE.md` for MEV protection (FastLane/Chainlink SVR) — not yet imp
 | Phase | Status | Goal |
 |-------|--------|------|
 | 0 — Truth & cleanup | ✅ Done | Dead code removed, FAIL_REPORT resolved, honest docs |
-| 1 — CLOB V2 migration | 🔴 Next | py-clob-client-v2, pUSD wrap, EIP-712 v2, V2 endpoints |
+| 1 — CLOB V2 migration | 🟡 In progress | py-clob-client-v2, dynamic fee lookup, pUSD preflight, V2 endpoints |
 | 2 — Honest backtest | ⏳ Pending | Real L2 recorder; CLOB-replay executor with slippage/fees |
 | 3 — Shadow validation | ⏳ Pending | ≥10 days, log-only; Sharpe ≥1.0 gate |
 | 4 — Real exec wiring | ⏳ Pending | Nautilus exec-client, fills, partials |
@@ -97,7 +97,7 @@ See `docs/FUTURE.md` for MEV protection (FastLane/Chainlink SVR) — not yet imp
 
 | Constant | Value | Meaning |
 |----------|-------|---------|
-| `MIN_EDGE` | 0.04 | Minimum edge above fee before trading |
+| `MIN_EDGE` | 0.04 | Minimum edge above dynamic CLOB fee before trading |
 | `MAX_STAKE_FRACTION` | 0.15 | Kelly cap (15% of balance) |
 | `STALENESS_THRESHOLD_NS` | 500_000_000 | 500ms panic threshold |
 | `NO_TRADE_ZONE_SECONDS` | 30 | Blackout before window close |

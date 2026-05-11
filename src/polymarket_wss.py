@@ -1,8 +1,10 @@
+import asyncio
+import contextlib
 import json
 import logging
-import asyncio
+from typing import Any
+
 import websockets
-from decimal import Decimal
 
 from nautilus_trader.common.actor import Actor
 from nautilus_trader.model.book import OrderBook
@@ -29,7 +31,13 @@ class PolymarketWSSActor(Actor):
         self._books: dict[str, OrderBook] = {}
         self._running = False
         self._ws = None
+        self._connect_task: asyncio.Task | None = None
         self._sub_queue: asyncio.Queue = asyncio.Queue()
+
+    @staticmethod
+    def _subscription_message(asset_ids: list[str]) -> dict[str, list[str] | str]:
+        """Build the CLOB market-channel subscription payload."""
+        return {"type": "market", "assets_ids": asset_ids}
 
     def set_assets(self, asset_ids: list[str]):
         """Update the target assets and trigger a new subscription if connected."""
@@ -39,7 +47,10 @@ class PolymarketWSSActor(Actor):
         self.asset_ids = asset_ids
         self.log.info(f"Updating Polymarket WSS subscription: {asset_ids}")
         if self._running:
-            self._sub_queue.put_nowait(asset_ids)
+            if self._ws:
+                self._sub_queue.put_nowait(asset_ids)
+            else:
+                self._reconnect()
 
     def on_start(self):
         """Start the WSS connection task."""
@@ -52,7 +63,27 @@ class PolymarketWSSActor(Actor):
         """Trigger a reconnection attempt via asyncio task."""
         if not self._running:
             return
-        asyncio.create_task(self._connect_wss())
+        if self._connect_task and not self._connect_task.done():
+            return
+        self._connect_task = asyncio.create_task(self._connect_wss())
+
+    async def shutdown(self):
+        """Close the websocket task explicitly before the Nautilus loop stops."""
+        self._running = False
+
+        ws = self._ws
+        if ws is not None:
+            with contextlib.suppress(Exception):
+                await ws.close()
+
+        task = self._connect_task
+        if task and not task.done():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+        self._connect_task = None
+        self._ws = None
 
     async def _connect_wss(self):
         headers = {
@@ -64,60 +95,78 @@ class PolymarketWSSActor(Actor):
             ) as ws:
                 self._ws = ws
                 # 1. Subscribe to market channel
-                sub_msg = {"type": "market", "asset_ids": self.asset_ids}
-                await ws.send(json.dumps(sub_msg))
+                await ws.send(json.dumps(self._subscription_message(self.asset_ids)))
                 self.log.info(f"Subscribed to assets: {self.asset_ids}")
 
-                # 2. Start SUB listener (heartbeat handled by schedule_interval)
+                # 2. Start subscription updates and heartbeat loops.
                 sub_task = asyncio.create_task(self._listen_for_subs(ws))
-                
-                # 3. Schedule heartbeat (10s)
-                self.clock.schedule_interval(10_000_000_000, self._send_heartbeat)
+                heartbeat_task = asyncio.create_task(self._heartbeat_loop(ws))
 
-                # 4. Process messages
-                async for message in ws:
-                    if message == "PONG":
-                        continue
-                    try:
-                        data = json.loads(message)
-                        self._handle_message(data)
-                    except json.JSONDecodeError:
-                        self.log.debug(f"Received non-JSON message: {message}")
-                        continue
+                try:
+                    # 3. Process messages
+                    async for message in ws:
+                        if message == "PONG":
+                            continue
+                        try:
+                            data = json.loads(message)
+                            self._handle_message(data)
+                        except json.JSONDecodeError:
+                            self.log.debug(f"Received non-JSON message: {message}")
+                            continue
+                finally:
+                    sub_task.cancel()
+                    heartbeat_task.cancel()
+                    await asyncio.gather(
+                        sub_task,
+                        heartbeat_task,
+                        return_exceptions=True,
+                    )
+                    self._ws = None
 
-                sub_task.cancel()
-                self._ws = None
-
+        except asyncio.CancelledError:
+            raise
         except Exception as e:
-            self.log.error(f"Polymarket WSS Error: {e}")
+            message = str(e)
+            is_expected_disconnect = (
+                e.__class__.__name__.startswith("ConnectionClosed")
+                or "no close frame" in message.lower()
+            )
+            if self._running and is_expected_disconnect:
+                self.log.warning(f"Polymarket WSS disconnected ({message}); reconnecting")
+            else:
+                self.log.error(f"Polymarket WSS Error: {message}")
             self._ws = None
-            # Reconnect backoff via Clock (5s)
-            self.clock.schedule_after(5_000_000_000, self._reconnect)
+            if self._running:
+                asyncio.create_task(self._delayed_reconnect())
+        finally:
+            if self._connect_task is asyncio.current_task():
+                self._connect_task = None
 
-    def _send_heartbeat(self):
-        """Trigger heartbeat send in the event loop."""
-        if self._ws:
-            asyncio.create_task(self._async_send_ping())
-
-    async def _async_send_ping(self):
-        if self._ws:
+    async def _heartbeat_loop(self, ws):
+        """Send market-channel heartbeat pings while connected."""
+        while self._running and self._ws is ws:
+            await asyncio.sleep(10)
             try:
-                await self._ws.send("PING")
-            except:
-                pass
+                await ws.send("PING")
+            except Exception:
+                break
+
+    async def _delayed_reconnect(self):
+        await asyncio.sleep(5)
+        if self._running:
+            self._reconnect()
 
     async def _listen_for_subs(self, ws):
         """Listen for dynamic subscription updates while connection is active."""
         while self._running:
             try:
                 asset_ids = await self._sub_queue.get()
-                sub_msg = {"type": "market", "assets_ids": asset_ids}
-                await ws.send(json.dumps(sub_msg))
+                await ws.send(json.dumps(self._subscription_message(asset_ids)))
                 self.log.info(f"Dynamically subscribed to assets: {asset_ids}")
-            except:
+            except Exception:
                 break
 
-    def _handle_message(self, data: any):
+    def _handle_message(self, data: Any):
         """Handle incoming WSS messages."""
         if isinstance(data, list):
             for item in data:
@@ -184,10 +233,12 @@ class PolymarketWSSActor(Actor):
             book.add(order, now_ns)
 
         self.publish_data(DataType(OrderBook), book)
-        self.log.info(
+        self.log.debug(
             f"Published OrderBook for {inst_id} (Bids: {len(bids)}, Asks: {len(asks)})"
         )
 
     def on_stop(self):
         self._running = False
+        if self._connect_task and not self._connect_task.done():
+            self._connect_task.cancel()
         self.log.info("PolymarketWSSActor stopped.")

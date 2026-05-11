@@ -15,14 +15,41 @@ from nautilus_trader.model.objects import Price
 from src.market_calibration import CalibrationAdjuster, LongshotBiasFilter
 
 
-def polymarket_fee(price: Price | Decimal | float, base_fee: float = 0.0315) -> Price:
+DEFAULT_TAKER_FEE_RATE: Decimal = Decimal("0.07")
+DEFAULT_FEE_EXPONENT: Decimal = Decimal("1")
+
+
+def fee_rate_from_bps(fee_rate_bps: int) -> Decimal:
+    """Convert a CLOB fee rate in basis points to its decimal rate."""
+    return Decimal(str(fee_rate_bps)) / Decimal("10000")
+
+
+def _decimal_power(base: Decimal, exponent: Decimal) -> Decimal:
+    if exponent == exponent.to_integral_value():
+        return base ** int(exponent)
+    return Decimal(str(float(base) ** float(exponent)))
+
+
+def polymarket_fee(
+    price: Price | Decimal | float,
+    fee_rate: Decimal | float = DEFAULT_TAKER_FEE_RATE,
+    fee_exponent: Decimal | float = DEFAULT_FEE_EXPONENT,
+) -> Price:
+    """Polymarket CLOB fee per share in probability units.
+
+    Current CLOB V2 market info exposes a category/market fee rate and an
+    exponent. The client-side fee curve is:
+        fee_per_share = fee_rate * (price * (1 - price)) ** fee_exponent
+
+    `fee_rate` should come from market info (`fd.r`) or from
+    `get_fee_rate_bps(token_id) / 10000`. The default is the crypto taker
+    rate used only as an explicit fallback in tests/offline tools.
     """
-    Polymarket dynamic taker fee for 5-min crypto markets.
-    Per spec (CLAUDE.md / gemini.md): range 0.44%–3.15%, maximum at p=0.50.
-    Formula: base_fee * 4 * p * (1-p)  →  at p=0.50: fee = base_fee = 3.15%
-    """
-    p = float(price)
-    fee_val = base_fee * 4.0 * p * (1.0 - p)
+    p = Decimal(str(float(price)))
+    rate = Decimal(str(fee_rate))
+    exponent = Decimal(str(fee_exponent))
+    base = p * (Decimal("1") - p)
+    fee_val = rate * _decimal_power(base, exponent)
     return Price.from_str(f"{fee_val:.8f}")
 
 
@@ -41,7 +68,7 @@ def fair_value_binary_yes(
         return 1.0 if S > K else 0.0
 
     d2 = (log(S / K) + (r - 0.5 * sigma**2) * T) / (sigma * sqrt(T))
-    prob_yes = norm.cdf(d2)
+    prob_yes = float(norm.cdf(d2))
     return max(0.0001, min(0.9999, prob_yes))
 
 
@@ -49,17 +76,25 @@ def taker_adjusted_edge(
     fv: Price | Decimal | float,
     market_price: Price | Decimal | float,
     min_edge: float = 0.05,
+    fee_rate: Decimal | float = DEFAULT_TAKER_FEE_RATE,
+    fee_exponent: Decimal | float = DEFAULT_FEE_EXPONENT,
 ) -> Decimal:
     """
-    Calculate the Taker-Adjusted Edge.
-    Formula: |FV - MarketPrice| - (Fee + MinEdge)
+    Calculate directional taker-adjusted edge for buying a token.
+    Formula: (FV - MarketPrice) - (Fee + MinEdge)
     Returns Decimal for high-precision comparison.
     """
     fv_val = float(fv)
     mkt_val = float(market_price)
-    fee = float(polymarket_fee(market_price))
+    fee = float(
+        polymarket_fee(
+            market_price,
+            fee_rate=fee_rate,
+            fee_exponent=fee_exponent,
+        )
+    )
     
-    gross_edge = abs(fv_val - mkt_val)
+    gross_edge = fv_val - mkt_val
     adj_edge = gross_edge - (fee + min_edge)
     return Decimal(str(adj_edge))
 
@@ -92,14 +127,25 @@ def edge(model_prob: float | Price, market_prob: float | Price) -> float:
     return float(model_prob) - float(market_prob)
 
 
-def net_edge(fv: float, market_price: float) -> float:
+def net_edge(
+    fv: float,
+    market_price: float,
+    fee_rate: Decimal | float = DEFAULT_TAKER_FEE_RATE,
+    fee_exponent: Decimal | float = DEFAULT_FEE_EXPONENT,
+) -> float:
     """Gross edge minus the dynamic Polymarket taker fee (no min_edge deduction).
 
     Kept for backward compatibility with tests. For trade gating use taker_adjusted_edge.
     Formula: |fv - market_price| - fee(market_price)
     """
     gross = abs(fv - market_price)
-    fee = float(polymarket_fee(market_price))
+    fee = float(
+        polymarket_fee(
+            market_price,
+            fee_rate=fee_rate,
+            fee_exponent=fee_exponent,
+        )
+    )
     return gross - fee
 
 
@@ -143,10 +189,15 @@ class FeeOptimizer:
         self.base_min_edge = base_min_edge
         self._longshot = LongshotBiasFilter()
 
-    def required_edge(self, market_price: float | Decimal | Price) -> Decimal:
+    def required_edge(
+        self,
+        market_price: float | Decimal | Price,
+        fee_rate: Decimal | float = DEFAULT_TAKER_FEE_RATE,
+        fee_exponent: Decimal | float = DEFAULT_FEE_EXPONENT,
+    ) -> Decimal:
         """Minimum gross edge to trade: fee(market_price) + longshot-adjusted min_edge."""
         mkt = float(market_price)
-        fee = float(polymarket_fee(mkt))
+        fee = float(polymarket_fee(mkt, fee_rate=fee_rate, fee_exponent=fee_exponent))
         adj_min = self._longshot.adjusted_min_edge(self.base_min_edge, mkt)
         return Decimal(str(fee + adj_min))
 
@@ -154,10 +205,16 @@ class FeeOptimizer:
         self,
         fv: float | Decimal | Price,
         market_price: float | Decimal | Price,
+        fee_rate: Decimal | float = DEFAULT_TAKER_FEE_RATE,
+        fee_exponent: Decimal | float = DEFAULT_FEE_EXPONENT,
     ) -> bool:
         """True if gross |fv - market_price| meets or exceeds required_edge."""
         gross = abs(float(fv) - float(market_price))
-        return Decimal(str(gross)) >= self.required_edge(market_price)
+        return Decimal(str(gross)) >= self.required_edge(
+            market_price,
+            fee_rate=fee_rate,
+            fee_exponent=fee_exponent,
+        )
 
 
 def calculate_volatility_z_score(current_vol: float, vol_history: list[float]) -> float:
@@ -167,9 +224,9 @@ def calculate_volatility_z_score(current_vol: float, vol_history: list[float]) -
 
     import numpy as np
 
-    mu = np.mean(vol_history)
-    std = np.std(vol_history)
+    mu = float(np.mean(vol_history))
+    std = float(np.std(vol_history))
 
     if std == 0:
         return 0.0
-    return (current_vol - mu) / std
+    return float((current_vol - mu) / std)

@@ -1,5 +1,3 @@
-import pytest
-from unittest.mock import MagicMock, patch
 from nautilus_trader.trading.strategy import StrategyConfig
 from src.strategy import SignalGenerationStrategy, STALENESS_THRESHOLD_NS
 

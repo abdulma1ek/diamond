@@ -1,10 +1,6 @@
-import pytest
-from decimal import Decimal
 from hypothesis import given, strategies as st
-from nautilus_trader.model.objects import Price, Quantity
 
 from src.pricing import (
-    fair_value_binary_yes,
     fair_value_yes,
     fair_value_no,
     polymarket_fee,
@@ -46,15 +42,15 @@ def test_pricing_invariants_pbt(S, K, sigma, T):
 )
 def test_fee_curve_2026_pbt(market_price):
     """
-    Verify the 2026 Dynamic Taker Fee Curve.
-    Peak at 0.50 probability should be ~1.56%.
+    Verify the dynamic CLOB fee curve.
+    Default crypto fallback peaks at 1.75% per share at p=0.50.
     """
     fee = float(polymarket_fee(market_price))
     
-    # Formula: 0.0156 * 4 * p * (1-p)
-    # At p=0.5: 0.0156 * 4 * 0.25 = 0.0156
+    # Formula: fee_rate * p * (1-p)
+    # At p=0.5: 0.07 * 0.25 = 0.0175
     if abs(market_price - 0.5) < 0.001:
-        assert abs(fee - 0.0156) < 0.0001
+        assert abs(fee - 0.0175) < 0.0001
         
     # Fee should always be positive for valid prices
     assert fee > 0
@@ -70,16 +66,16 @@ def test_taker_adjusted_edge_invariant(fv, market_price, min_edge):
     Invariant: A trade should never be submitted if the expected "Edge" 
     is less than the current Taker Fee + Slippage buffer.
     
-    taker_adjusted_edge > 0 implies abs(fv - market_price) > fee + min_edge
+    taker_adjusted_edge > 0 implies fv - market_price > fee + min_edge
     """
     adj_edge = float(taker_adjusted_edge(fv, market_price, min_edge))
     fee = float(polymarket_fee(market_price))
-    gross_edge = abs(fv - market_price)
+    directional_edge = fv - market_price
     
     if adj_edge > 1e-9: # Precision threshold
-        assert gross_edge > (fee + min_edge) - 1e-9
+        assert directional_edge > (fee + min_edge) - 1e-9
     else:
-        assert gross_edge <= (fee + min_edge) + 1e-9
+        assert directional_edge <= (fee + min_edge) + 1e-9
 
 
 # ── Staleness & Oracle-Lag (Missing Implementation Tests) ───────────────────
