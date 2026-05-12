@@ -27,6 +27,7 @@ from nautilus_trader.model.objects import Price
 from src.pricing import fair_value_yes, polymarket_fee, taker_adjusted_edge
 from src.paper_strategy import PaperTradingStrategy
 from src.log_engine import LogEngine, ModelState
+from src.shadow_trader import ShadowLedger, ShadowPrediction
 
 
 # ── Signal Processing Constants ──────────────────────────────────────
@@ -94,6 +95,17 @@ RISK_BLOCK_LOG_INTERVAL_NS = 300_000_000_000
 DIAG_INTERVAL_S = 30
 
 
+def _market_phase_label(time_left_s: float, window_age_s: float | None = None) -> str:
+    """Classify where in the 5-minute market lifecycle an event occurred."""
+    if time_left_s <= 30:
+        return "expiry"
+    if window_age_s is not None and 0 <= window_age_s <= STRIKE_INIT_GRACE_S:
+        return "opening"
+    if time_left_s >= 300 - STRIKE_INIT_GRACE_S:
+        return "opening"
+    return "active"
+
+
 def _nearest_settlement_spot(
     spots: list[tuple[int, Price]],
     target_ts_s: float,
@@ -129,6 +141,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
             polymarket_executor=polymarket_executor,
             **kwargs,
         )
+        self.shadow = ShadowLedger(stake=Decimal("0.10"))
         self.binance_id = InstrumentId.from_str("BTCUSDT-PERP.BINANCE")
         self.poly_actor = polymarket_actor
         self.le = log_engine or LogEngine()
@@ -186,6 +199,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
         self._strike_window_ts: int = 0
         self._late_strike_window_ts: int = 0
         self._last_settlement_delay_log_ns: int = 0
+        self._last_shadow_settlement_delay_log_ns: int = 0
 
         # ── Model State (written to state.json for dashboard) ────
         self._state = ModelState()
@@ -668,6 +682,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
         now_ns = self.clock.timestamp_ns()
         now_s = now_ns / 1_000_000_000
         time_left_s = max(1, self._current_window.end_ts - now_s)
+        market_phase = _market_phase_label(time_left_s, self._current_window_age_s())
         vol = max(0.10, self.realized_vol)
 
         fv_yes = fair_value_yes(
@@ -680,23 +695,32 @@ class V3ProductionStrategy(PaperTradingStrategy):
 
         if market_yes is None or market_no is None:
             if self.executor:
+                reason = f"Polymarket prices unavailable ({market_phase})"
                 self.trades_skipped += 1
                 self.le.thinking(
                     "decision",
                     {
                         "action": "SKIP",
-                        "reason": "Polymarket prices unavailable",
+                        "reason": reason,
                         "direction": direction,
                         "score": float(signal_score),
                         "source": source,
                         "fv": float(fv_yes),
+                        "market_phase": market_phase,
+                        "time_left": int(time_left_s),
                     },
                 )
                 self.le.technical(
                     "price_lookup",
-                    {"status": "failed", "source": source, "direction": direction},
+                    {
+                        "status": "failed",
+                        "source": source,
+                        "direction": direction,
+                        "market_phase": market_phase,
+                        "time_left": int(time_left_s),
+                    },
                 )
-                self.log.info("SKIP | Polymarket prices unavailable")
+                self.log.info(f"SKIP | {reason}")
                 return
 
             market_yes = Decimal(str(fv_yes)).quantize(Decimal("0.01"))
@@ -795,18 +819,35 @@ class V3ProductionStrategy(PaperTradingStrategy):
             "large_trade_bias": float(self._large_trade_bias),
             "vol": round(vol, 6),
             "time_left": int(time_left_s),
+            "market_phase": market_phase,
             "balance": float(self.paper.balance),
             "price_age_s": self._last_poly_price_age_s,
             "loss_streak": self._loss_streak,
         }
+        required_adj_edge = MIN_ADJUSTED_EDGE_BY_SIDE.get(direction, Decimal("0.10"))
+        reasoning["required_adjusted_edge"] = float(required_adj_edge)
 
         # ── Gate 1: YES quarantine until it earns its way back ───
         if direction == "YES" and not ENABLE_YES_TRADES:
+            shadow_status = self._maybe_record_shadow_trade(
+                direction=direction,
+                signal_score=signal_score,
+                target_fv=target_fv,
+                market_yes=market_yes,
+                market_no=market_no,
+                target_market=target_market,
+                adj_edge=adj_edge,
+                fee_per_share=fee_per_share,
+                time_left_s=time_left_s,
+                source=source,
+                required_adj_edge=required_adj_edge,
+            )
             reasoning["action"] = "SKIP"
             reasoning["reason"] = (
                 "YES side quarantined after 2026-05-12 paper run "
                 "(3W/15L); shadow only until recalibrated"
             )
+            reasoning["shadow_status"] = shadow_status
             self.trades_skipped += 1
             self.le.thinking("decision", reasoning)
             self.log.info("SKIP | YES side quarantined for calibration")
@@ -825,8 +866,6 @@ class V3ProductionStrategy(PaperTradingStrategy):
             return
 
         # ── Gate 3: Insufficient adjusted edge ───────────────────
-        required_adj_edge = MIN_ADJUSTED_EDGE_BY_SIDE.get(direction, Decimal("0.10"))
-        reasoning["required_adjusted_edge"] = float(required_adj_edge)
         if adj_edge < required_adj_edge:
             reasoning["action"] = "SKIP"
             reasoning["reason"] = (
@@ -981,6 +1020,77 @@ class V3ProductionStrategy(PaperTradingStrategy):
                 direction, signal_score, target_fv, adj_edge, time_left_s, source
             )
 
+    def _maybe_record_shadow_trade(
+        self,
+        direction: str,
+        signal_score: Decimal,
+        target_fv: Decimal,
+        market_yes: Decimal,
+        market_no: Decimal,
+        target_market: Decimal,
+        adj_edge: Decimal,
+        fee_per_share: Decimal,
+        time_left_s: float,
+        source: str,
+        required_adj_edge: Decimal,
+    ) -> str:
+        """Record an eligible quarantined signal in the shadow ledger."""
+        if direction != "YES":
+            return "not_applicable"
+        if self.latest_spot is None or self.K is None or not self._current_window:
+            return "missing_context"
+        if target_market < MIN_TOKEN_PRICE or target_market >= MAX_TOKEN_PRICE:
+            return "rejected_price_band"
+        if adj_edge < required_adj_edge:
+            return "rejected_edge"
+
+        pred = self.shadow.record_prediction(
+            direction=direction,
+            window_start=self._current_window.start_ts,
+            btc_spot=Decimal(str(self.latest_spot)),
+            market_yes=market_yes,
+            market_no=market_no,
+            signal_score=float(signal_score),
+            fair_value=target_fv,
+            edge=adj_edge,
+            fee=fee_per_share,
+            settle_ts=self._current_window.end_ts,
+            settlement_price=Decimal(str(self.K)),
+            source=source,
+            time_left_s=int(time_left_s),
+        )
+        if pred is None:
+            return "duplicate_window"
+
+        self.le.trade(self._shadow_trade_event("shadow_open", pred))
+        self.le.thinking(
+            "shadow_decision",
+            {
+                "action": "SHADOW_TRADE",
+                "lane": "YES_QUARANTINE",
+                "direction": pred.direction,
+                "score": pred.signal_score,
+                "fv": float(pred.fair_value),
+                "target_price": float(pred.entry_price),
+                "edge": float(pred.edge),
+                "fee": float(pred.fee),
+                "btc_price": float(pred.btc_entry),
+                "settlement_price": (
+                    float(pred.settlement_price)
+                    if pred.settlement_price is not None
+                    else None
+                ),
+                "time_left": pred.time_left_s,
+                "source": pred.source,
+                "reason": "YES quarantine shadow entry passed price and edge gates",
+            },
+        )
+        self.log.info(
+            f"SHADOW YES | entry=${pred.entry_price:.2f} "
+            f"edge={pred.edge:+.4f} | time_left={pred.time_left_s}s"
+        )
+        return "opened"
+
     # ── Market Window ────────────────────────────────────────────
 
     def _parse_strike_from_question(self, question: str) -> float:
@@ -1133,6 +1243,40 @@ class V3ProductionStrategy(PaperTradingStrategy):
                 },
             )
 
+        shadow_settled: list[ShadowPrediction] = []
+        for pred in self.shadow.due_predictions():
+            settlement_btc, close_age_s = self._settlement_btc_for_prediction(pred)
+            if settlement_btc is None:
+                self._log_shadow_settlement_delay(pred, close_age_s)
+                continue
+
+            settled_pred = self.shadow.settle_prediction(pred, settlement_btc)
+            if settled_pred is not None:
+                shadow_settled.append(settled_pred)
+
+        for pred in shadow_settled:
+            settlement_price = pred.settlement_price or pred.btc_entry
+            self.le.trade(self._shadow_trade_event("shadow_settle", pred))
+            self.le.thinking(
+                "shadow_settlement",
+                {
+                    "lane": "YES_QUARANTINE",
+                    "direction": pred.direction,
+                    "predicted": "UP" if pred.direction == "YES" else "DOWN",
+                    "actual": "UP" if pred.btc_exit > settlement_price else "DOWN",
+                    "correct": pred.correct,
+                    "btc_move": float(pred.btc_exit - settlement_price),
+                    "btc_entry_move": float(pred.btc_exit - pred.btc_entry),
+                    "settlement_price": float(settlement_price),
+                    "entry_price": float(pred.entry_price),
+                    "edge": float(pred.edge),
+                    "pnl": float(pred.pnl),
+                    "shadow_total_pnl": float(self.shadow.total_pnl),
+                    "shadow_wins": self.shadow.wins,
+                    "shadow_losses": self.shadow.losses,
+                },
+            )
+
         if self.risk_manager:
             self.risk_manager.update_balance(self.paper.equity)
             self._sync_risk_state()
@@ -1144,7 +1288,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
         self._refresh_market_window()
 
         self._settle_count += 1
-        if self._settle_count % 10 == 0 or settled:
+        if self._settle_count % 10 == 0 or settled or shadow_settled:
             self.log.warning(self.paper.get_scoreboard(), color=LogColor.GREEN)
 
     # ── Helpers ──────────────────────────────────────────────────
@@ -1153,6 +1297,37 @@ class V3ProductionStrategy(PaperTradingStrategy):
         """Return a BTC close price for a paper prediction if the feed is fresh enough."""
         close_ts = pred.settle_ts if pred.settle_ts is not None else pred.timestamp + 300
         return _nearest_settlement_spot(list(self._settlement_spots), close_ts)
+
+    def _shadow_trade_event(self, event: str, pred: ShadowPrediction) -> dict:
+        """Format a shadow prediction as a trade-ledger event."""
+        settlement_price = pred.settlement_price or pred.btc_entry
+        data = {
+            "event": event,
+            "lane": "YES_QUARANTINE",
+            "direction": pred.direction,
+            "window_start": pred.window_start,
+            "btc_entry": float(pred.btc_entry),
+            "settlement_price": float(settlement_price),
+            "entry_price": float(pred.entry_price),
+            "num_tokens": float(pred.num_tokens),
+            "stake": float(pred.stake),
+            "edge": float(pred.edge),
+            "fee": float(pred.fee),
+            "fv": float(pred.fair_value),
+            "signal_score": pred.signal_score,
+            "time_left": pred.time_left_s,
+            "source": pred.source,
+        }
+        if event == "shadow_settle":
+            data.update(
+                {
+                    "correct": pred.correct,
+                    "btc_exit": float(pred.btc_exit),
+                    "pnl": float(pred.pnl),
+                    "shadow_total_pnl": float(self.shadow.total_pnl),
+                }
+            )
+        return data
 
     def _log_settlement_delay(self, pred, close_age_s: float | None) -> None:
         """Throttle logs when a prediction cannot be settled from a fresh close tick."""
@@ -1172,6 +1347,34 @@ class V3ProductionStrategy(PaperTradingStrategy):
             {
                 "reason": "btc_close_tick_stale",
                 "prediction_index": self.paper.predictions.index(pred) + 1,
+                "direction": pred.direction,
+                "close_ts": close_ts,
+                "close_age_s": close_age_s,
+                "max_close_age_s": SETTLEMENT_MAX_CLOSE_PRICE_AGE_S,
+            },
+        )
+
+    def _log_shadow_settlement_delay(
+        self,
+        pred: ShadowPrediction,
+        close_age_s: float | None,
+    ) -> None:
+        """Throttle logs when a shadow prediction cannot settle from a fresh close."""
+        now_ns = self.clock.timestamp_ns()
+        if (
+            now_ns - self._last_shadow_settlement_delay_log_ns
+            < SETTLEMENT_DELAY_LOG_INTERVAL_NS
+        ):
+            return
+        self._last_shadow_settlement_delay_log_ns = now_ns
+
+        close_ts = pred.settle_ts if pred.settle_ts is not None else pred.timestamp + 300
+        self.le.technical(
+            "shadow_settlement_delayed",
+            {
+                "reason": "btc_close_tick_stale",
+                "prediction_index": self.shadow.predictions.index(pred) + 1,
+                "lane": "YES_QUARANTINE",
                 "direction": pred.direction,
                 "close_ts": close_ts,
                 "close_age_s": close_age_s,

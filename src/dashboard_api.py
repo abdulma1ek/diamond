@@ -221,6 +221,19 @@ class PerformanceBreakdowns:
     by_time_left: list[BreakdownRow]
 
 
+@dataclass
+class ShadowMetrics:
+    """Would-have performance for balance-neutral shadow lanes."""
+
+    total_trades: int = 0
+    wins: int = 0
+    losses: int = 0
+    pending: int = 0
+    win_rate: Decimal = Decimal("0")
+    total_pnl: Decimal = Decimal("0")
+    avg_edge_at_entry: Decimal = Decimal("0")
+
+
 def compute_performance() -> PerformanceMetrics:
     """Compute performance metrics from the trade ledger."""
     m = PerformanceMetrics()
@@ -303,6 +316,48 @@ def compute_performance_breakdowns() -> PerformanceBreakdowns:
             lambda open_, _settle: _time_left_bucket(open_.get("time_left")),
         ),
     )
+
+
+def compute_shadow_performance(lane: str = "YES_QUARANTINE") -> ShadowMetrics:
+    """Compute would-have performance for a shadow trade lane."""
+    metrics = ShadowMetrics()
+    trades = _read_jsonl(TRADES_LOG, 1000)
+    opens = [
+        t
+        for t in trades
+        if t.get("event") == "shadow_open" and t.get("lane") == lane
+    ]
+    settles = [
+        t
+        for t in trades
+        if t.get("event") == "shadow_settle" and t.get("lane") == lane
+    ]
+
+    metrics.pending = max(0, len(opens) - len(settles))
+    if not settles:
+        return metrics
+
+    pnls = [Decimal(str(t.get("pnl", 0))) for t in settles]
+    edges = [
+        Decimal(str(t.get("edge", 0)))
+        for t in opens[: len(settles)]
+        if t.get("edge") is not None
+    ]
+    metrics.total_trades = len(settles)
+    metrics.wins = sum(1 for t in settles if t.get("correct", False))
+    metrics.losses = metrics.total_trades - metrics.wins
+    metrics.win_rate = (
+        Decimal(str(metrics.wins))
+        / Decimal(str(metrics.total_trades))
+        * Decimal("100")
+        if metrics.total_trades
+        else Decimal("0")
+    )
+    metrics.total_pnl = sum(pnls, Decimal("0"))
+    metrics.avg_edge_at_entry = (
+        sum(edges, Decimal("0")) / Decimal(str(len(edges))) if edges else Decimal("0")
+    )
+    return metrics
 
 
 # ── Signal Time Series ──────────────────────────────────────────
