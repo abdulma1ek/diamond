@@ -86,9 +86,11 @@ SETTLEMENT_MAX_CLOSE_PRICE_AGE_S = 2.0
 SETTLEMENT_DELAY_LOG_INTERVAL_NS = 30_000_000_000
 
 # If an Up/Down market does not publish an explicit strike, only infer it from
-# spot near the market open. Starting mid-window with current spot creates a
-# false settlement reference.
-STRIKE_INIT_GRACE_S = 20
+# the spot tick nearest market open. Market metadata often resolves after the
+# boundary, so this grace covers discovery latency without using a mid-window
+# spot as the settlement reference.
+STRIKE_INIT_GRACE_S = 45
+STRIKE_OPEN_SPOT_MAX_AGE_S = 2.0
 
 # Avoid thousands of duplicate logs after a hard risk halt.
 RISK_BLOCK_LOG_INTERVAL_NS = 300_000_000_000
@@ -341,17 +343,8 @@ class V3ProductionStrategy(PaperTradingStrategy):
             self.latest_feed_ts = tick.ts_event
             self._settlement_spots.append((tick.ts_event, self.latest_spot))
             
-            if self._is_up_down and self.K is None and self.latest_spot:
-                self.K = self.latest_spot
-                if self._current_window and self._can_initialize_up_down_strike():
-                    self._strike_window_ts = self._current_window.start_ts
-                    self.log.info(
-                        "V3 Strategy: Proactively initialized strike "
-                        f"K={self.K} for Up/Down market"
-                    )
-                else:
-                    self.K = None
-                    self._log_late_strike_skip()
+            if self._is_up_down and self.K is None and self._current_window:
+                self._initialize_up_down_strike_from_open_spot(proactive=True)
 
             size = Decimal(str(tick.size))
             side = Decimal("1") if tick.aggressor_side == AggressorSide.BUYER else Decimal("-1")
@@ -1133,8 +1126,64 @@ class V3ProductionStrategy(PaperTradingStrategy):
         age_s = self._current_window_age_s()
         return age_s is not None and 0 <= age_s <= STRIKE_INIT_GRACE_S
 
-    def _log_late_strike_skip(self) -> None:
-        """Log once per window when we refuse a late inferred strike."""
+    def _open_spot_for_current_window(self) -> tuple[Decimal | None, float | None]:
+        """Return the BTC tick closest to the current market open."""
+        if not self._current_window:
+            return None, None
+        return _nearest_settlement_spot(
+            list(self._settlement_spots),
+            target_ts_s=self._current_window.start_ts,
+            max_age_s=STRIKE_OPEN_SPOT_MAX_AGE_S,
+        )
+
+    def _initialize_up_down_strike_from_open_spot(self, *, proactive: bool) -> bool:
+        """Initialize an Up/Down strike from the BTC tick nearest market open."""
+        if not self._current_window:
+            return False
+
+        age_s = self._current_window_age_s()
+        open_spot, open_spot_age_s = self._open_spot_for_current_window()
+        if age_s is None or not (0 <= age_s <= STRIKE_INIT_GRACE_S):
+            self._log_strike_init_skip(
+                reason="up_down_window_too_old",
+                open_spot_age_s=open_spot_age_s,
+            )
+            return False
+
+        if open_spot is None:
+            self._log_strike_init_skip(
+                reason="open_spot_unavailable",
+                open_spot_age_s=open_spot_age_s,
+            )
+            return False
+
+        self.K = Price.from_str(f"{open_spot:.2f}")
+        self._strike_window_ts = self._current_window.start_ts
+        verb = "Proactively initialized" if proactive else "Up/Down market detected, initializing"
+        self.log.info(
+            f"V3 Strategy: {verb} strike K={self.K} from open spot "
+            f"(age={open_spot_age_s:.3f}s)"
+        )
+        self.le.technical(
+            "strike_initialized",
+            {
+                "source": "open_spot",
+                "proactive": proactive,
+                "window_start": self._current_window.start_ts,
+                "window_age_s": age_s,
+                "open_spot_age_s": open_spot_age_s,
+                "strike": float(open_spot),
+            },
+        )
+        return True
+
+    def _log_strike_init_skip(
+        self,
+        *,
+        reason: str,
+        open_spot_age_s: float | None = None,
+    ) -> None:
+        """Log once per window when we refuse an inferred Up/Down strike."""
         if not self._current_window:
             return
         window_ts = self._current_window.start_ts
@@ -1142,17 +1191,29 @@ class V3ProductionStrategy(PaperTradingStrategy):
             return
         self._late_strike_window_ts = window_ts
         age_s = self._current_window_age_s()
-        self.log.warning(
-            "V3 Strategy: Up/Down strike unavailable and window is "
-            f"{age_s:.1f}s old; waiting for next market"
-        )
+        if reason == "up_down_window_too_old":
+            message = (
+                "V3 Strategy: Up/Down strike unavailable and window is "
+                f"{age_s:.1f}s old; waiting for next market"
+            )
+        else:
+            age_detail = (
+                f"{open_spot_age_s:.3f}s" if open_spot_age_s is not None else "none"
+            )
+            message = (
+                "V3 Strategy: Up/Down strike unavailable because no BTC tick "
+                f"near market open was captured (nearest_age={age_detail})"
+            )
+        self.log.warning(message)
         self.le.technical(
             "strike_init_skipped",
             {
-                "reason": "up_down_window_too_old",
+                "reason": reason,
                 "window_start": window_ts,
                 "window_age_s": age_s,
                 "grace_s": STRIKE_INIT_GRACE_S,
+                "open_spot_max_age_s": STRIKE_OPEN_SPOT_MAX_AGE_S,
+                "open_spot_age_s": open_spot_age_s,
             },
         )
 
@@ -1161,11 +1222,24 @@ class V3ProductionStrategy(PaperTradingStrategy):
         super()._refresh_market_window()
         if self._current_window:
             window_ts = self._current_window.start_ts
-            strike_needs_refresh = window_ts != self._strike_window_ts or self.K is None
 
             # Detect market type
             self._is_up_down = "Up or Down" in self._current_window.question
 
+            # Keep market-data subscriptions aligned even if strike inference
+            # waits for a clean open tick.
+            if self.poly_actor:
+                asset_ids = [
+                    self._current_window.yes_token_id,
+                    self._current_window.no_token_id,
+                ]
+                self.poly_actor.set_assets(asset_ids)
+
+            # Prune old books from cache to prevent "sticking" to dead markets
+            if len(self._poly_books) > 10:
+                self._poly_books.clear()
+
+            strike_needs_refresh = window_ts != self._strike_window_ts or self.K is None
             if strike_needs_refresh:
                 if window_ts != self._strike_window_ts:
                     self.K = None
@@ -1179,31 +1253,14 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     )
 
                 # For Up/Down markets, if we still have no strike, initialize
-                # from latest spot only once at first sight of the window.
-                if self._is_up_down and strike == 0 and self.latest_spot:
-                    if not self._can_initialize_up_down_strike():
-                        self._log_late_strike_skip()
-                        return
-                    strike = float(self.latest_spot)
-                    self.log.info(
-                        "V3 Strategy: Up/Down market detected, "
-                        f"initializing strike K={strike:.2f} from spot"
-                    )
+                # from the spot tick nearest the market open.
+                if self._is_up_down and strike == 0:
+                    self._initialize_up_down_strike_from_open_spot(proactive=False)
+                    return
 
                 if strike > 0:
                     self.K = Price.from_str(f"{strike:.2f}")
                     self._strike_window_ts = window_ts
-
-            # Prune old books from cache to prevent "sticking" to dead markets
-            if len(self._poly_books) > 10:
-                self._poly_books.clear()
-
-            if self.poly_actor:
-                asset_ids = [
-                    self._current_window.yes_token_id,
-                    self._current_window.no_token_id,
-                ]
-                self.poly_actor.set_assets(asset_ids)
 
     # ── Settlement Override ──────────────────────────────────────
 

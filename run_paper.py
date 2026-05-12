@@ -13,7 +13,9 @@ Usage:
 """
 
 import argparse
+import atexit
 import asyncio
+import fcntl
 import json
 import os
 import signal
@@ -27,6 +29,9 @@ from pathlib import Path
 # is available when module-level code in those modules reads it.
 from dotenv import load_dotenv
 load_dotenv()
+
+
+_RUN_LOCK_PATH = Path("logs") / "runs" / "paper_run.lock"
 
 # Patch global requests defaults for SSL and proxy when on restricted networks.
 # This covers py-clob-client's internal Session calls which we can't reach directly.
@@ -49,6 +54,73 @@ if _ssl_off or _proxy:
 
 def _has_env(name: str) -> bool:
     return bool(os.getenv(name, "").strip())
+
+
+class PaperRunAlreadyRunning(RuntimeError):
+    """Raised when another paper runner already owns the shared logs."""
+
+
+class _SinglePaperRunLock:
+    """Advisory process lock for paper runs that share dashboard log files."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._file = None
+
+    def acquire(self, *, run_id: str, argv: list[str]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        lock_file = self.path.open("a+", encoding="utf-8")
+        try:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            lock_file.seek(0)
+            detail = _format_lock_holder(lock_file.read().strip())
+            lock_file.close()
+            raise PaperRunAlreadyRunning(
+                f"Another paper run is already active{detail}. "
+                "Stop it before starting a new one."
+            ) from exc
+
+        lock_file.seek(0)
+        lock_file.truncate()
+        lock_file.write(
+            json.dumps(
+                {
+                    "pid": os.getpid(),
+                    "run_id": run_id,
+                    "argv": argv,
+                    "acquired_at_utc": datetime.now(timezone.utc).isoformat(),
+                },
+                sort_keys=True,
+            )
+        )
+        lock_file.write("\n")
+        lock_file.flush()
+        os.fsync(lock_file.fileno())
+        self._file = lock_file
+
+    def release(self) -> None:
+        if self._file is None:
+            return
+        try:
+            fcntl.flock(self._file.fileno(), fcntl.LOCK_UN)
+        finally:
+            self._file.close()
+            self._file = None
+
+
+def _format_lock_holder(raw: str) -> str:
+    if not raw:
+        return " (lock metadata unavailable)"
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return " (lock metadata unreadable)"
+
+    pid = data.get("pid", "unknown")
+    run_id = data.get("run_id", "unknown")
+    acquired_at = data.get("acquired_at_utc", "unknown")
+    return f" (pid={pid}, run_id={run_id}, acquired_at_utc={acquired_at})"
 
 
 def _print_live_preflight(executor, min_balance: Decimal) -> dict:
@@ -179,6 +251,11 @@ async def main(balance: float, duration: int, live_preflight: bool):
     from src.log_engine import LogEngine
     from src import v3_strategy
 
+    run_id = datetime.now(timezone.utc).strftime("paper_%Y%m%dT%H%M%SZ")
+    paper_run_lock = _SinglePaperRunLock(_RUN_LOCK_PATH)
+    paper_run_lock.acquire(run_id=run_id, argv=sys.argv)
+    atexit.register(paper_run_lock.release)
+
     # Polymarket executor (read-only — no orders placed)
     executor = get_polymarket_executor()
 
@@ -220,7 +297,6 @@ async def main(balance: float, duration: int, live_preflight: bool):
     print("=" * 60)
     print()
 
-    run_id = datetime.now(timezone.utc).strftime("paper_%Y%m%dT%H%M%SZ")
     manifest = {
         "run_id": run_id,
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -252,6 +328,10 @@ async def main(balance: float, duration: int, live_preflight: bool):
             "trades": "logs/trades.jsonl",
             "state": "logs/state.json",
             "nautilus": "logs/nautilus.log",
+        },
+        "process_lock": {
+            "path": str(_RUN_LOCK_PATH),
+            "pid": os.getpid(),
         },
         "compliance_note": (
             "Paper run only. Choose and verify a compliant live venue path before "
@@ -374,6 +454,7 @@ async def main(balance: float, duration: int, live_preflight: bool):
                     f"${pred.pnl:+7.2f}"
                 )
         print()
+        paper_run_lock.release()
 
 
 if __name__ == "__main__":
@@ -396,6 +477,9 @@ if __name__ == "__main__":
 
     try:
         asyncio.run(main(args.balance, args.duration, args.live_preflight))
+    except PaperRunAlreadyRunning as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(2)
     except RuntimeError as e:
         if str(e) != "Event loop stopped before Future completed.":
             raise

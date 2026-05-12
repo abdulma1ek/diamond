@@ -46,6 +46,79 @@ def test_market_phase_label_classifies_lifecycle():
     assert _market_phase_label(25, window_age_s=275) == "expiry"
 
 
+def test_v3_up_down_strike_uses_open_spot_when_market_resolves_after_boundary():
+    actor = MagicMock()
+    strategy = V3ProductionStrategy(
+        config=StrategyConfig(strategy_id="V3-OPEN-STRIKE-TEST"),
+        log_engine=MagicMock(),
+        polymarket_actor=actor,
+    )
+    window = MarketWindow(
+        slug="btc-updown-5m-1000",
+        question="Bitcoin Up or Down",
+        strike=0.0,
+        yes_token_id="YES_TOKEN",
+        no_token_id="NO_TOKEN",
+        start_ts=1_000,
+        end_ts=1_300,
+        active=True,
+        closed=False,
+        condition_id="COND",
+    )
+    strategy._settlement_spots.append(
+        (_ns(1_000.4), Price.from_str("80001.20"))
+    )
+
+    with (
+        patch("src.paper_strategy.fetch_current_market", return_value=window),
+        patch.object(strategy, "_current_window_age_s", return_value=25.0),
+    ):
+        strategy._refresh_market_window()
+
+    assert strategy.K == Price.from_str("80001.20")
+    actor.set_assets.assert_called_with(["YES_TOKEN", "NO_TOKEN"])
+    assert strategy.le.technical.call_args_list[-1].args[0] == "strike_initialized"
+    assert strategy.le.technical.call_args_list[-1].args[1]["source"] == "open_spot"
+
+
+def test_v3_up_down_strike_requires_open_spot_but_still_syncs_assets():
+    actor = MagicMock()
+    strategy = V3ProductionStrategy(
+        config=StrategyConfig(strategy_id="V3-OPEN-STRIKE-SKIP-TEST"),
+        log_engine=MagicMock(),
+        polymarket_actor=actor,
+    )
+    window = MarketWindow(
+        slug="btc-updown-5m-1000",
+        question="Bitcoin Up or Down",
+        strike=0.0,
+        yes_token_id="YES_TOKEN",
+        no_token_id="NO_TOKEN",
+        start_ts=1_000,
+        end_ts=1_300,
+        active=True,
+        closed=False,
+        condition_id="COND",
+    )
+    strategy._settlement_spots.append(
+        (_ns(1_025.0), Price.from_str("80025.00"))
+    )
+
+    with (
+        patch("src.paper_strategy.fetch_current_market", return_value=window),
+        patch.object(strategy, "_current_window_age_s", return_value=25.0),
+    ):
+        strategy._refresh_market_window()
+
+    assert strategy.K is None
+    actor.set_assets.assert_called_with(["YES_TOKEN", "NO_TOKEN"])
+    assert strategy.le.technical.call_args_list[-1].args[0] == "strike_init_skipped"
+    assert (
+        strategy.le.technical.call_args_list[-1].args[1]["reason"]
+        == "open_spot_unavailable"
+    )
+
+
 def test_v3_on_stop_uses_ledger_aware_settlement_path():
     strategy = V3ProductionStrategy(
         config=StrategyConfig(strategy_id="V3-STOP-TEST"),
