@@ -3,6 +3,8 @@
 Records predictions using real Polymarket YES/NO prices as entry,
 then settles at market close when a close timestamp is available, or after
 5 minutes as a fallback.
+When a market settlement reference/strike is known, outcomes are settled
+against that reference instead of the trade-entry BTC price.
 Binary option payout:
   - Buy YES at market price → if BTC goes UP, token pays $1.00
   - Buy NO at market price  → if BTC goes DOWN, token pays $1.00
@@ -34,6 +36,7 @@ class Prediction:
     model_edge: Decimal  # |fair_value - market_price|
     timestamp: float  # unix timestamp
     settle_ts: float | None = None  # market close timestamp when available
+    settlement_price: Decimal | None = None  # market strike/reference price
     settled: bool = False
     correct: bool = False
     btc_exit: Decimal = Decimal("0")
@@ -95,6 +98,7 @@ class PaperTrader:
         fair_value: Decimal,
         stake_fraction: Decimal = Decimal("0.10"),
         settle_ts: float | None = None,
+        settlement_price: Decimal | None = None,
     ) -> Prediction | None:
         """Record a prediction using real Polymarket prices."""
         if not self.can_predict():
@@ -133,6 +137,7 @@ class PaperTrader:
             model_edge=model_edge,
             timestamp=time.time(),
             settle_ts=settle_ts,
+            settlement_price=settlement_price,
         )
 
         self.pending.append(pred)
@@ -151,66 +156,84 @@ class PaperTrader:
 
     def settle_predictions(self, current_btc: Decimal) -> list[Prediction]:
         """Settle pending predictions that are >= 5 minutes old."""
-        now = time.time()
         settled: list[Prediction] = []
 
-        still_pending: list[Prediction] = []
-        for pred in self.pending:
-            elapsed = now - pred.timestamp
-            should_settle = now >= pred.settle_ts if pred.settle_ts is not None else elapsed >= 300
-            if should_settle:
-                pred.btc_exit = current_btc
-                pred.settled = True
+        for pred in list(self.due_predictions()):
+            settled_pred = self.settle_prediction(pred, current_btc)
+            if settled_pred is not None:
+                settled.append(settled_pred)
 
-                # Did BTC go up or down?
-                btc_went_up = current_btc > pred.btc_entry
-
-                if pred.direction == "YES":
-                    pred.correct = btc_went_up
-                else:
-                    pred.correct = not btc_went_up
-
-                # Binary option payout
-                if pred.correct:
-                    # Token pays $1.00. Stake was debited at entry.
-                    pred.pnl = (Decimal("1.0") - pred.entry_price) * pred.num_tokens
-                    self.balance += pred.num_tokens
-                    self.wins += 1
-                else:
-                    # Token pays $0.00. Stake was already debited at entry.
-                    pred.pnl = -pred.stake
-                    self.losses += 1
-
-                self.total_pnl += pred.pnl
-
-                result = "WIN" if pred.correct else "LOSS"
-                btc_change = current_btc - pred.btc_entry
-                log.warning(
-                    f"SETTLED #{self.predictions.index(pred) + 1}: {result} | "
-                    f"{pred.direction} @ ${pred.entry_price:.2f} | "
-                    f"BTC ${pred.btc_entry:,.2f} -> ${current_btc:,.2f} "
-                    f"({btc_change:+,.2f}) | "
-                    f"pnl=${pred.pnl:+.2f} | balance=${self.balance:.2f}"
-                )
-                settled.append(pred)
-            else:
-                still_pending.append(pred)
-
-        self.pending = still_pending
         return settled
+
+    def due_predictions(self, now: float | None = None) -> list[Prediction]:
+        """Return unsettled predictions whose close time has arrived."""
+        now = time.time() if now is None else now
+        return [pred for pred in self.pending if self._should_settle(pred, now)]
+
+    def settle_prediction(
+        self,
+        pred: Prediction,
+        current_btc: Decimal,
+    ) -> Prediction | None:
+        """Settle one pending prediction with the supplied BTC close price."""
+        if pred not in self.pending or pred.settled:
+            return None
+
+        pred.btc_exit = current_btc
+        pred.settled = True
+
+        settlement_price = pred.settlement_price or pred.btc_entry
+        btc_went_up = current_btc > settlement_price
+
+        if pred.direction == "YES":
+            pred.correct = btc_went_up
+        else:
+            pred.correct = not btc_went_up
+
+        # Binary option payout
+        if pred.correct:
+            # Token pays $1.00. Stake was debited at entry.
+            pred.pnl = (Decimal("1.0") - pred.entry_price) * pred.num_tokens
+            self.balance += pred.num_tokens
+            self.wins += 1
+        else:
+            # Token pays $0.00. Stake was already debited at entry.
+            pred.pnl = -pred.stake
+            self.losses += 1
+
+        self.total_pnl += pred.pnl
+        self.pending.remove(pred)
+
+        result = "WIN" if pred.correct else "LOSS"
+        btc_change = current_btc - settlement_price
+        log.warning(
+            f"SETTLED #{self.predictions.index(pred) + 1}: {result} | "
+            f"{pred.direction} @ ${pred.entry_price:.2f} | "
+            f"BTC ref ${settlement_price:,.2f} -> ${current_btc:,.2f} "
+            f"({btc_change:+,.2f}) | "
+            f"pnl=${pred.pnl:+.2f} | balance=${self.balance:.2f}"
+        )
+        return pred
+
+    def _should_settle(self, pred: Prediction, now: float) -> bool:
+        """Return whether a pending prediction has reached settlement time."""
+        elapsed = now - pred.timestamp
+        return now >= pred.settle_ts if pred.settle_ts is not None else elapsed >= 300
 
     def get_scoreboard(self) -> str:
         """Return a formatted scoreboard string."""
         total = self.wins + self.losses
         win_rate = (self.wins / total * 100) if total > 0 else 0
-        roi = ((self.balance - self.starting_balance) / self.starting_balance) * 100
+        roi = ((self.equity - self.starting_balance) / self.starting_balance) * 100
 
         lines = [
             "",
             "=" * 60,
             "  PAPER TRADING SCOREBOARD (Polymarket Synced)",
             "=" * 60,
-            f"  Balance:      ${self.balance:.2f} (started: ${self.starting_balance:.2f})",
+            f"  Equity:       ${self.equity:.2f} (started: ${self.starting_balance:.2f})",
+            f"  Cash:         ${self.balance:.2f}",
+            f"  Open Stake:   ${self.open_stake:.2f}",
             f"  ROI:          {roi:+.1f}%",
             f"  Total PnL:    ${self.total_pnl:+.2f}",
             f"  Record:       {self.wins}W - {self.losses}L",

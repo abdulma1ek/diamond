@@ -77,11 +77,38 @@ LOSS_STREAK_PAUSE_S = 15 * 60
 # Polymarket prices used for trading should be fresh or force-refreshed.
 POLY_PRICE_STALENESS_NS = 3_000_000_000
 
+# Settlement should use a BTC tick close to the market close, not an arbitrary
+# later spot if the feed was stale during expiry.
+SETTLEMENT_MAX_CLOSE_PRICE_AGE_S = 2.0
+SETTLEMENT_DELAY_LOG_INTERVAL_NS = 30_000_000_000
+
+# If an Up/Down market does not publish an explicit strike, only infer it from
+# spot near the market open. Starting mid-window with current spot creates a
+# false settlement reference.
+STRIKE_INIT_GRACE_S = 20
+
 # Avoid thousands of duplicate logs after a hard risk halt.
 RISK_BLOCK_LOG_INTERVAL_NS = 300_000_000_000
 
 # Diagnostic logging interval
 DIAG_INTERVAL_S = 30
+
+
+def _nearest_settlement_spot(
+    spots: list[tuple[int, Price]],
+    target_ts_s: float,
+    max_age_s: float = SETTLEMENT_MAX_CLOSE_PRICE_AGE_S,
+) -> tuple[Decimal | None, float | None]:
+    """Return the nearest BTC spot to a market close timestamp."""
+    if not spots:
+        return None, None
+
+    target_ns = int(target_ts_s * 1_000_000_000)
+    best_ts, best_price = min(spots, key=lambda item: abs(item[0] - target_ns))
+    age_s = abs(best_ts - target_ns) / 1_000_000_000
+    if age_s > max_age_s:
+        return None, age_s
+    return Decimal(str(best_price)), age_s
 
 
 class V3ProductionStrategy(PaperTradingStrategy):
@@ -130,6 +157,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
 
         # Micro-momentum tracking
         self._spot_history: Deque[tuple[float, Price]] = deque(maxlen=500)
+        self._settlement_spots: Deque[tuple[int, Price]] = deque(maxlen=10000)
 
         # Large trade detection
         self._avg_trade_size: Decimal = Decimal("0.0")
@@ -156,6 +184,8 @@ class V3ProductionStrategy(PaperTradingStrategy):
         self._last_poly_price_source: str = "NONE"
         self._last_poly_price_age_s: float | None = None
         self._strike_window_ts: int = 0
+        self._late_strike_window_ts: int = 0
+        self._last_settlement_delay_log_ns: int = 0
 
         # ── Model State (written to state.json for dashboard) ────
         self._state = ModelState()
@@ -285,10 +315,19 @@ class V3ProductionStrategy(PaperTradingStrategy):
             self.latest_spot = tick.price
             self._state.btc_price = Decimal(str(self.latest_spot))
             self.latest_feed_ts = tick.ts_event
+            self._settlement_spots.append((tick.ts_event, self.latest_spot))
             
             if self._is_up_down and self.K is None and self.latest_spot:
                 self.K = self.latest_spot
-                self.log.info(f"V3 Strategy: Proactively initialized strike K={self.K} for Up/Down market")
+                if self._current_window and self._can_initialize_up_down_strike():
+                    self._strike_window_ts = self._current_window.start_ts
+                    self.log.info(
+                        "V3 Strategy: Proactively initialized strike "
+                        f"K={self.K} for Up/Down market"
+                    )
+                else:
+                    self.K = None
+                    self._log_late_strike_skip()
 
             size = Decimal(str(tick.size))
             side = Decimal("1") if tick.aggressor_side == AggressorSide.BUYER else Decimal("-1")
@@ -882,6 +921,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
             fair_value=Decimal(str(fv_yes)),
             stake_fraction=stake_fraction,
             settle_ts=self._current_window.end_ts,
+            settlement_price=Decimal(str(self.K)),
         )
 
         if pred is None:
@@ -915,6 +955,11 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     "event": "open",
                     "direction": direction,
                     "btc_entry": float(pred.btc_entry),
+                    "settlement_price": (
+                        float(pred.settlement_price)
+                        if pred.settlement_price is not None
+                        else None
+                    ),
                     "entry_price": float(pred.entry_price),
                     "num_tokens": float(pred.num_tokens),
                     "stake": float(pred.stake),
@@ -947,6 +992,41 @@ class V3ProductionStrategy(PaperTradingStrategy):
             return float(match.group(1).replace(",", ""))
         return 0.0
 
+    def _current_window_age_s(self) -> float | None:
+        """Return age of the active Polymarket window in seconds."""
+        if not self._current_window:
+            return None
+        now_s = self.clock.timestamp_ns() / 1_000_000_000
+        return now_s - self._current_window.start_ts
+
+    def _can_initialize_up_down_strike(self) -> bool:
+        """Allow spot-derived Up/Down strikes only near market open."""
+        age_s = self._current_window_age_s()
+        return age_s is not None and 0 <= age_s <= STRIKE_INIT_GRACE_S
+
+    def _log_late_strike_skip(self) -> None:
+        """Log once per window when we refuse a late inferred strike."""
+        if not self._current_window:
+            return
+        window_ts = self._current_window.start_ts
+        if self._late_strike_window_ts == window_ts:
+            return
+        self._late_strike_window_ts = window_ts
+        age_s = self._current_window_age_s()
+        self.log.warning(
+            "V3 Strategy: Up/Down strike unavailable and window is "
+            f"{age_s:.1f}s old; waiting for next market"
+        )
+        self.le.technical(
+            "strike_init_skipped",
+            {
+                "reason": "up_down_window_too_old",
+                "window_start": window_ts,
+                "window_age_s": age_s,
+                "grace_s": STRIKE_INIT_GRACE_S,
+            },
+        )
+
     def _refresh_market_window(self) -> None:
         """Fetch current 5-min market and sync strike + WSS actor."""
         super()._refresh_market_window()
@@ -972,6 +1052,9 @@ class V3ProductionStrategy(PaperTradingStrategy):
                 # For Up/Down markets, if we still have no strike, initialize
                 # from latest spot only once at first sight of the window.
                 if self._is_up_down and strike == 0 and self.latest_spot:
+                    if not self._can_initialize_up_down_strike():
+                        self._log_late_strike_skip()
+                        return
                     strike = float(self.latest_spot)
                     self.log.info(
                         "V3 Strategy: Up/Down market detected, "
@@ -1000,9 +1083,19 @@ class V3ProductionStrategy(PaperTradingStrategy):
         if self.latest_spot is None:
             return
 
-        settled = self.paper.settle_predictions(Decimal(str(self.latest_spot)))
+        settled = []
+        for pred in self.paper.due_predictions():
+            settlement_btc, close_age_s = self._settlement_btc_for_prediction(pred)
+            if settlement_btc is None:
+                self._log_settlement_delay(pred, close_age_s)
+                continue
+
+            settled_pred = self.paper.settle_prediction(pred, settlement_btc)
+            if settled_pred is not None:
+                settled.append(settled_pred)
 
         for pred in settled:
+            settlement_price = pred.settlement_price or pred.btc_entry
             self._record_settlement_risk(pred.correct)
             self.le.trade(
                 {
@@ -1011,6 +1104,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     "correct": pred.correct,
                     "btc_entry": float(pred.btc_entry),
                     "btc_exit": float(pred.btc_exit),
+                    "settlement_price": float(settlement_price),
                     "entry_price": float(pred.entry_price),
                     "pnl": float(pred.pnl),
                     "balance_after": float(self.paper.balance),
@@ -1023,9 +1117,11 @@ class V3ProductionStrategy(PaperTradingStrategy):
                 {
                     "direction": pred.direction,
                     "predicted": "UP" if pred.direction == "YES" else "DOWN",
-                    "actual": "UP" if pred.btc_exit > pred.btc_entry else "DOWN",
+                    "actual": "UP" if pred.btc_exit > settlement_price else "DOWN",
                     "correct": pred.correct,
-                    "btc_move": float(pred.btc_exit - pred.btc_entry),
+                    "btc_move": float(pred.btc_exit - settlement_price),
+                    "btc_entry_move": float(pred.btc_exit - pred.btc_entry),
+                    "settlement_price": float(settlement_price),
                     "entry_price": float(pred.entry_price),
                     "pnl": float(pred.pnl),
                     "new_balance": float(self.paper.balance),
@@ -1052,6 +1148,36 @@ class V3ProductionStrategy(PaperTradingStrategy):
             self.log.warning(self.paper.get_scoreboard(), color=LogColor.GREEN)
 
     # ── Helpers ──────────────────────────────────────────────────
+
+    def _settlement_btc_for_prediction(self, pred) -> tuple[Decimal | None, float | None]:
+        """Return a BTC close price for a paper prediction if the feed is fresh enough."""
+        close_ts = pred.settle_ts if pred.settle_ts is not None else pred.timestamp + 300
+        return _nearest_settlement_spot(list(self._settlement_spots), close_ts)
+
+    def _log_settlement_delay(self, pred, close_age_s: float | None) -> None:
+        """Throttle logs when a prediction cannot be settled from a fresh close tick."""
+        now_ns = self.clock.timestamp_ns()
+        if now_ns - self._last_settlement_delay_log_ns < SETTLEMENT_DELAY_LOG_INTERVAL_NS:
+            return
+        self._last_settlement_delay_log_ns = now_ns
+
+        close_ts = pred.settle_ts if pred.settle_ts is not None else pred.timestamp + 300
+        self.log.warning(
+            "SETTLEMENT DELAYED | BTC close tick unavailable or stale "
+            f"for #{self.paper.predictions.index(pred) + 1}; "
+            f"close_age_s={close_age_s}"
+        )
+        self.le.technical(
+            "settlement_delayed",
+            {
+                "reason": "btc_close_tick_stale",
+                "prediction_index": self.paper.predictions.index(pred) + 1,
+                "direction": pred.direction,
+                "close_ts": close_ts,
+                "close_age_s": close_age_s,
+                "max_close_age_s": SETTLEMENT_MAX_CLOSE_PRICE_AGE_S,
+            },
+        )
 
     def _sync_paper_state(self) -> None:
         """Copy current paper account stats into the dashboard state."""

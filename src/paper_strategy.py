@@ -253,6 +253,12 @@ class PaperTradingStrategy(SignalGenerationStrategy):
             signal_score=float(signal_score),
             fair_value=Decimal(str(float(fv_yes))),
             stake_fraction=stake_fraction,
+            settle_ts=window.end_ts if window else None,
+            settlement_price=(
+                Decimal(str(window.strike))
+                if window and window.strike > 0
+                else None
+            ),
         )
 
         if pred:
