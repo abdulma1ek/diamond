@@ -699,11 +699,14 @@ class V3ProductionStrategy(PaperTradingStrategy):
             S=self.latest_spot, K=self.K, sigma=vol, T=time_left_s / 31536000
         )
 
-        # ── Get executable Polymarket prices ─────────────────────
-        market_yes, market_no = self._get_poly_prices_decimal(force_refresh=True)
+        # ── Get executable Polymarket price for the side we would buy ─
+        target_market, market_yes, market_no = self._get_executable_poly_prices_decimal(
+            direction=direction,
+            force_refresh=True,
+        )
         source = self._get_price_source()
 
-        if market_yes is None or market_no is None:
+        if target_market is None or market_yes is None or market_no is None:
             if self.executor:
                 price_issue = self._last_poly_price_issue or "unknown"
                 reason = f"Polymarket prices unavailable ({market_phase})"
@@ -741,15 +744,16 @@ class V3ProductionStrategy(PaperTradingStrategy):
             market_yes = Decimal(str(fv_yes)).quantize(Decimal("0.01"))
             market_no = (Decimal("1.0") - market_yes).quantize(Decimal("0.01"))
             source = "SYNTH"
+            target_market = market_yes if direction == "YES" else market_no
+
+        assert target_market is not None
 
         # ── Edge calculation ─────────────────────────────────────
         if direction == "YES":
             target_fv = Decimal(str(fv_yes))
-            target_market = market_yes
             token_id = self._current_window.yes_token_id
         else:
             target_fv = Decimal("1.0") - Decimal(str(fv_yes))
-            target_market = market_no
             token_id = self._current_window.no_token_id
 
         fee_params = None
@@ -1660,6 +1664,98 @@ class V3ProductionStrategy(PaperTradingStrategy):
         if prices[0] is not None and prices[1] is not None:
             return Decimal(str(prices[0])), Decimal(str(prices[1]))
         return None, None
+
+    def _get_executable_poly_prices_decimal(
+        self,
+        direction: str,
+        force_refresh: bool = False,
+    ) -> tuple[Decimal | None, Decimal | None, Decimal | None]:
+        """Return target, YES, and NO prices while allowing one-sided books.
+
+        Trade execution only needs the ask for the token we intend to buy.
+        The opposite side can be one-sided near 0/1; in that case we keep the
+        target side executable and infer the opposite display price from the
+        complement for paper ledger context.
+        """
+        self._last_poly_price_source = "NONE"
+        self._last_poly_price_age_s = None
+        self._last_poly_price_issue = ""
+        self._last_poly_price_detail = {}
+
+        if not self._current_window:
+            self._set_price_issue("no_market_window")
+            return None, None, None
+
+        if not self.executor:
+            self._set_price_issue("no_executor")
+            return None, None, None
+
+        yes_diag = self.executor.get_order_book_diagnostic(
+            self._current_window.yes_token_id,
+            force_refresh=force_refresh,
+        )
+        no_diag = self.executor.get_order_book_diagnostic(
+            self._current_window.no_token_id,
+            force_refresh=force_refresh,
+        )
+        yes_book = yes_diag.snapshot if yes_diag.ok else None
+        no_book = no_diag.snapshot if no_diag.ok else None
+        market_yes = yes_book.best_ask if yes_book is not None else None
+        market_no = no_book.best_ask if no_book is not None else None
+
+        detail: dict[str, object] = {
+            "yes": self._book_diag_detail(yes_diag),
+            "no": self._book_diag_detail(no_diag),
+        }
+
+        if direction == "YES":
+            if market_yes is None:
+                self._set_price_issue(
+                    self._side_price_issue("yes", yes_diag.status),
+                    detail,
+                )
+                return None, None, market_no
+
+            if market_no is None:
+                market_no = self._complement_price(market_yes)
+                detail["inferred_opposite_side"] = "NO"
+                self._last_poly_price_source = (
+                    "REST_FORCED_PARTIAL" if force_refresh else "REST_PARTIAL"
+                )
+            else:
+                self._last_poly_price_source = "REST_FORCED" if force_refresh else "REST"
+
+            self._last_poly_price_detail = detail
+            self._last_poly_price_age_s = 0.0
+            return market_yes, market_yes, market_no
+
+        if market_no is None:
+            self._set_price_issue(
+                self._side_price_issue("no", no_diag.status),
+                detail,
+            )
+            return None, market_yes, None
+
+        if market_yes is None:
+            market_yes = self._complement_price(market_no)
+            detail["inferred_opposite_side"] = "YES"
+            self._last_poly_price_source = (
+                "REST_FORCED_PARTIAL" if force_refresh else "REST_PARTIAL"
+            )
+        else:
+            self._last_poly_price_source = "REST_FORCED" if force_refresh else "REST"
+
+        self._last_poly_price_detail = detail
+        self._last_poly_price_age_s = 0.0
+        return market_no, market_yes, market_no
+
+    def _side_price_issue(self, side: str, status: str) -> str:
+        """Return a side-specific REST failure label for the target token."""
+        return f"rest_{side}_{status}"
+
+    def _complement_price(self, price: Decimal) -> Decimal:
+        """Return a display-safe complement price for one-sided books."""
+        return (Decimal("1.0") - price).quantize(Decimal("0.01"))
 
     def _get_price_source(self) -> str:
         """Determine what source we're getting Polymarket prices from."""

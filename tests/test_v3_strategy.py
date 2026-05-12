@@ -4,7 +4,8 @@ from unittest.mock import MagicMock, PropertyMock, patch
 from nautilus_trader.model.objects import Price
 from nautilus_trader.trading.config import StrategyConfig
 
-from src.execution import OrderBookDiagnostic
+from src.execution import OrderBookDiagnostic, OrderBookSnapshot
+from src.polymarket_feed import MarketWindow
 from src.strategy import SignalGenerationStrategy
 from src.v3_strategy import (
     V3ProductionStrategy,
@@ -99,3 +100,106 @@ def test_v3_book_diag_detail_is_json_safe():
     assert detail["bid_depth"] == 0.0
     assert detail["ask_depth"] == 0.0
     assert detail["error"] == "timed out"
+
+
+def test_v3_executable_price_allows_missing_opposite_yes_ask_for_no_trade():
+    executor = MagicMock()
+    strategy = V3ProductionStrategy(
+        config=StrategyConfig(strategy_id="V3-SIDE-PRICE-TEST"),
+        log_engine=MagicMock(),
+        polymarket_executor=executor,
+    )
+    strategy._current_window = MarketWindow(
+        slug="btc-updown-5m-1",
+        question="Bitcoin Up or Down",
+        strike=80000.0,
+        yes_token_id="YES_TOKEN",
+        no_token_id="NO_TOKEN",
+        start_ts=1,
+        end_ts=301,
+        active=True,
+        closed=False,
+        condition_id="COND",
+    )
+    yes_diag = OrderBookDiagnostic(
+        status="missing_ask",
+        token_id="YES_TOKEN",
+        bid_levels=99,
+        ask_levels=0,
+    )
+    no_diag = OrderBookDiagnostic(
+        status="ok_thin_bid",
+        token_id="NO_TOKEN",
+        snapshot=OrderBookSnapshot(
+            best_bid=Decimal("0"),
+            best_ask=Decimal("0.01"),
+            midpoint=Decimal("0.005"),
+            bid_depth=Decimal("0"),
+            ask_depth=Decimal("100"),
+        ),
+        bid_levels=0,
+        ask_levels=10,
+    )
+    executor.get_order_book_diagnostic.side_effect = [yes_diag, no_diag]
+
+    target, market_yes, market_no = strategy._get_executable_poly_prices_decimal(
+        direction="NO",
+        force_refresh=True,
+    )
+
+    assert target == Decimal("0.01")
+    assert market_no == Decimal("0.01")
+    assert market_yes == Decimal("0.99")
+    assert strategy._get_price_source() == "REST_FORCED_PARTIAL"
+    assert strategy._last_poly_price_detail["inferred_opposite_side"] == "YES"
+
+
+def test_v3_executable_price_blocks_missing_target_side_ask():
+    executor = MagicMock()
+    strategy = V3ProductionStrategy(
+        config=StrategyConfig(strategy_id="V3-SIDE-PRICE-BLOCK-TEST"),
+        log_engine=MagicMock(),
+        polymarket_executor=executor,
+    )
+    strategy._current_window = MarketWindow(
+        slug="btc-updown-5m-1",
+        question="Bitcoin Up or Down",
+        strike=80000.0,
+        yes_token_id="YES_TOKEN",
+        no_token_id="NO_TOKEN",
+        start_ts=1,
+        end_ts=301,
+        active=True,
+        closed=False,
+        condition_id="COND",
+    )
+    yes_diag = OrderBookDiagnostic(
+        status="missing_ask",
+        token_id="YES_TOKEN",
+        bid_levels=99,
+        ask_levels=0,
+    )
+    no_diag = OrderBookDiagnostic(
+        status="ok",
+        token_id="NO_TOKEN",
+        snapshot=OrderBookSnapshot(
+            best_bid=Decimal("0.02"),
+            best_ask=Decimal("0.03"),
+            midpoint=Decimal("0.025"),
+            bid_depth=Decimal("10"),
+            ask_depth=Decimal("100"),
+        ),
+        bid_levels=5,
+        ask_levels=10,
+    )
+    executor.get_order_book_diagnostic.side_effect = [yes_diag, no_diag]
+
+    target, market_yes, market_no = strategy._get_executable_poly_prices_decimal(
+        direction="YES",
+        force_refresh=True,
+    )
+
+    assert target is None
+    assert market_yes is None
+    assert market_no == Decimal("0.03")
+    assert strategy._last_poly_price_issue == "rest_yes_missing_ask"
