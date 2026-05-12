@@ -14,6 +14,7 @@ from src.execution import (
     CLOB_HOST,
     FeeParameters,
     LivePreflightResult,
+    OrderBookDiagnostic,
     OrderBookSnapshot,
     PUSD_CONTRACT,
     PolymarketExecutor,
@@ -44,7 +45,8 @@ def test_partial_create_order_options_fields():
 
 
 def test_order_type_gtc_exists():
-    assert hasattr(OrderType, "GTC") or "GTC" in str(OrderType.__members__ if hasattr(OrderType, "__members__") else OrderType)
+    members = getattr(OrderType, "__members__", {})
+    assert hasattr(OrderType, "GTC") or "GTC" in str(members or OrderType)
 
 
 def test_executor_instantiates_without_credentials():
@@ -81,6 +83,60 @@ def test_order_book_snapshot_decimal_fields():
     )
     assert snap.midpoint == Decimal("0.46")
     assert isinstance(snap.bid_depth, Decimal)
+
+
+def test_order_book_diagnostic_shape():
+    diagnostic = OrderBookDiagnostic(
+        status="empty_book",
+        token_id="0xYES",
+        bid_levels=0,
+        ask_levels=0,
+    )
+
+    assert diagnostic.ok is False
+    assert diagnostic.snapshot is None
+
+
+def test_order_book_diagnostic_ok_with_thin_bid():
+    ex = PolymarketExecutor()
+    ex.client.get_order_book = lambda token_id: {
+        "bids": [],
+        "asks": [{"price": "0.42", "size": "10"}],
+    }
+
+    diagnostic = ex.get_order_book_diagnostic("0xYES", force_refresh=True)
+
+    assert diagnostic.status == "ok_thin_bid"
+    assert diagnostic.ok is True
+    assert diagnostic.snapshot is not None
+    assert diagnostic.snapshot.best_ask == Decimal("0.42")
+    assert diagnostic.bid_levels == 0
+    assert diagnostic.ask_levels == 1
+
+
+def test_order_book_diagnostic_classifies_empty_book():
+    ex = PolymarketExecutor()
+    ex.client.get_order_book = lambda token_id: {"bids": [], "asks": []}
+
+    diagnostic = ex.get_order_book_diagnostic("0xYES", force_refresh=True)
+
+    assert diagnostic.status == "empty_book"
+    assert diagnostic.ok is False
+
+
+def test_order_book_diagnostic_classifies_api_rate_limit():
+    ex = PolymarketExecutor()
+
+    def raise_rate_limit(token_id):
+        raise RuntimeError("429 rate limit exceeded")
+
+    ex.client.get_order_book = raise_rate_limit
+
+    diagnostic = ex.get_order_book_diagnostic("0xYES", force_refresh=True)
+
+    assert diagnostic.status == "api_rate_limited"
+    assert diagnostic.ok is False
+    assert "429" in (diagnostic.error or "")
 
 
 def test_order_args_v2_gtc_defaults():

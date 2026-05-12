@@ -70,6 +70,25 @@ class OrderBookSnapshot:
 
 
 @dataclass(frozen=True)
+class OrderBookDiagnostic:
+    """Order book fetch result plus the reason it can or cannot be traded."""
+
+    status: str
+    token_id: str
+    snapshot: OrderBookSnapshot | None = None
+    error: str | None = None
+    cached: bool = False
+    bid_levels: int = 0
+    ask_levels: int = 0
+    bid_depth: Decimal = Decimal("0")
+    ask_depth: Decimal = Decimal("0")
+
+    @property
+    def ok(self) -> bool:
+        return self.snapshot is not None and self.status in {"ok", "ok_thin_bid"}
+
+
+@dataclass(frozen=True)
 class TradeResult:
     """Result of an order submission."""
 
@@ -184,12 +203,33 @@ class PolymarketExecutor:
         self, token_id: str, force_refresh: bool = False
     ) -> OrderBookSnapshot | None:
         """Fetch order book and return simplified snapshot with short caching."""
+        diagnostic = self.get_order_book_diagnostic(
+            token_id,
+            force_refresh=force_refresh,
+        )
+        return diagnostic.snapshot if diagnostic.ok else None
+
+    def get_order_book_diagnostic(
+        self,
+        token_id: str,
+        force_refresh: bool = False,
+    ) -> OrderBookDiagnostic:
+        """Fetch order book and return an actionable status for diagnostics."""
         now = time.time()
 
         if not force_refresh and token_id in self._book_cache:
             ts, snapshot = self._book_cache[token_id]
             if now - ts < self._cache_expiry_s:
-                return snapshot
+                return OrderBookDiagnostic(
+                    status="ok",
+                    token_id=token_id,
+                    snapshot=snapshot,
+                    cached=True,
+                    bid_levels=1 if snapshot.best_bid > 0 else 0,
+                    ask_levels=1 if snapshot.best_ask > 0 else 0,
+                    bid_depth=snapshot.bid_depth,
+                    ask_depth=snapshot.ask_depth,
+                )
 
         try:
             book = cast(Any, self.client.get_order_book(token_id))
@@ -198,10 +238,43 @@ class PolymarketExecutor:
 
             bid_prices = [_level_price(level) for level in bids]
             ask_prices = [_level_price(level) for level in asks]
-            best_bid = max(bid_prices) if bid_prices else Decimal("0")
-            best_ask = min(ask_prices) if ask_prices else Decimal("1")
             bid_depth = sum((_level_size(level) for level in bids), Decimal("0"))
             ask_depth = sum((_level_size(level) for level in asks), Decimal("0"))
+
+            if not bids and not asks:
+                return OrderBookDiagnostic(
+                    status="empty_book",
+                    token_id=token_id,
+                    bid_levels=0,
+                    ask_levels=0,
+                    bid_depth=bid_depth,
+                    ask_depth=ask_depth,
+                )
+
+            if not asks:
+                return OrderBookDiagnostic(
+                    status="missing_ask",
+                    token_id=token_id,
+                    bid_levels=len(bids),
+                    ask_levels=0,
+                    bid_depth=bid_depth,
+                    ask_depth=ask_depth,
+                )
+
+            best_bid = max(bid_prices) if bid_prices else Decimal("0")
+            best_ask = min(ask_prices)
+
+            if best_ask <= 0 or best_ask >= Decimal("1.0"):
+                return OrderBookDiagnostic(
+                    status="invalid_ask",
+                    token_id=token_id,
+                    bid_levels=len(bids),
+                    ask_levels=len(asks),
+                    bid_depth=bid_depth,
+                    ask_depth=ask_depth,
+                    error=f"best_ask={best_ask}",
+                )
+
             midpoint = (best_bid + best_ask) / Decimal("2")
 
             snapshot = OrderBookSnapshot(
@@ -212,10 +285,22 @@ class PolymarketExecutor:
                 ask_depth=ask_depth,
             )
             self._book_cache[token_id] = (now, snapshot)
-            return snapshot
+            return OrderBookDiagnostic(
+                status="ok" if bids else "ok_thin_bid",
+                token_id=token_id,
+                snapshot=snapshot,
+                bid_levels=len(bids),
+                ask_levels=len(asks),
+                bid_depth=bid_depth,
+                ask_depth=ask_depth,
+            )
         except Exception as e:
             log.error(f"Failed to fetch order book for {token_id}: {e}")
-            return None
+            return OrderBookDiagnostic(
+                status=_classify_book_exception(e),
+                token_id=token_id,
+                error=str(e),
+            )
 
     def get_best_bid_ask(self, token_id: str) -> tuple[Decimal, Decimal] | None:
         """Return (best_bid, best_ask) from cached order book."""
@@ -435,6 +520,22 @@ def _extract_decimal(payload: dict[str, Any], keys: tuple[str, ...]) -> Decimal:
         if key in payload and payload[key] is not None:
             return Decimal(str(payload[key]))
     return Decimal("0")
+
+
+def _classify_book_exception(exc: Exception) -> str:
+    """Map common CLOB/API failures to stable diagnostic categories."""
+    text = str(exc).lower()
+    if "rate" in text or "429" in text:
+        return "api_rate_limited"
+    if "geo" in text or "blocked" in text or "restricted" in text:
+        return "api_geoblocked"
+    if "401" in text or "unauthorized" in text or "invalid api key" in text:
+        return "api_auth_error"
+    if "425" in text or "too early" in text or "restart" in text:
+        return "api_matching_restart"
+    if "timeout" in text or "timed out" in text:
+        return "api_timeout"
+    return "api_error"
 
 
 def _book_levels(book: Any, side: str) -> list[Any]:

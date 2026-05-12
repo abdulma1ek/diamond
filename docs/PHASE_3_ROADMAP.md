@@ -1,6 +1,10 @@
 # Phase 3 Roadmap: 2026 Optimization & Speed War
 
-> ⚠️ **Superseded** — Pre-dates April 2026 CLOB V2 migration and FastLane/Chainlink acquisition. Current roadmap: `README.md`. Deferred features: `docs/FUTURE.md`.
+> **Superseded** — this roadmap now lives in the archive lane. The active
+> near-term plan is `docs/PRODUCTION_READINESS_PLAN.md`, which reflects the
+> May 2026 paper-run evidence, YES quarantine, NO-only guardrails, settlement
+> fixes, and venue/compliance decision gate. Deferred features remain in
+> `docs/FUTURE.md`.
 
 ## Goal 0: Empirical Market Calibration — ✅ COMPLETED
 - **Framework Integrated:** `research/prediction_market_analysis/` (Jon-Becker framework) provides a 36GB Parquet dataset of real Polymarket and Kalshi trade/resolution history analyzed via DuckDB across 29 statistical analyses.

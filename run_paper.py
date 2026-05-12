@@ -14,9 +14,14 @@ Usage:
 
 import argparse
 import asyncio
+import json
 import os
 import signal
+import subprocess
+import sys
+from datetime import datetime, timezone
 from decimal import Decimal
+from pathlib import Path
 
 # Load .env FIRST — before any src.* imports so POLYMARKET_SSL_VERIFY
 # is available when module-level code in those modules reads it.
@@ -105,6 +110,64 @@ def _print_fee_snapshot(executor, current) -> dict:
     }
 
 
+def _git_commit() -> str:
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=Path(__file__).parent,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return result.stdout.strip()
+    except Exception:
+        return "unknown"
+
+
+def _market_snapshot(current) -> dict:
+    if current is None:
+        return {"status": "pending"}
+    return {
+        "slug": current.slug,
+        "question": current.question,
+        "strike": current.strike,
+        "yes_token_id": current.yes_token_id,
+        "no_token_id": current.no_token_id,
+        "start_ts": current.start_ts,
+        "end_ts": current.end_ts,
+        "active": current.active,
+        "closed": current.closed,
+        "condition_id": current.condition_id,
+    }
+
+
+def _guardrail_snapshot(v3_module) -> dict:
+    return {
+        "enable_yes_trades": v3_module.ENABLE_YES_TRADES,
+        "min_token_price": float(v3_module.MIN_TOKEN_PRICE),
+        "max_token_price": float(v3_module.MAX_TOKEN_PRICE),
+        "min_edge": float(v3_module.MIN_EDGE),
+        "min_adjusted_edge_by_side": {
+            side: float(edge)
+            for side, edge in v3_module.MIN_ADJUSTED_EDGE_BY_SIDE.items()
+        },
+        "max_trades_per_hour": v3_module.MAX_TRADES_PER_HOUR,
+        "loss_streak_limit": v3_module.LOSS_STREAK_LIMIT,
+        "loss_streak_pause_s": v3_module.LOSS_STREAK_PAUSE_S,
+        "price_staleness_s": v3_module.POLY_PRICE_STALENESS_NS / 1_000_000_000,
+        "settlement_max_close_price_age_s": v3_module.SETTLEMENT_MAX_CLOSE_PRICE_AGE_S,
+        "strike_init_grace_s": v3_module.STRIKE_INIT_GRACE_S,
+    }
+
+
+def _write_run_manifest(manifest: dict) -> Path:
+    runs_dir = Path("logs") / "runs"
+    runs_dir.mkdir(parents=True, exist_ok=True)
+    path = runs_dir / f"{manifest['run_id']}_manifest.json"
+    path.write_text(json.dumps(manifest, indent=2, sort_keys=True))
+    return path
+
+
 async def main(balance: float, duration: int, live_preflight: bool):
     from nautilus_trader.adapters.binance.factories import BinanceLiveDataClientFactory
     from nautilus_trader.live.node import TradingNode
@@ -114,6 +177,7 @@ async def main(balance: float, duration: int, live_preflight: bool):
     from src.polymarket_feed import fetch_current_market
     from src.risk import RiskManager
     from src.log_engine import LogEngine
+    from src import v3_strategy
 
     # Polymarket executor (read-only — no orders placed)
     executor = get_polymarket_executor()
@@ -156,6 +220,47 @@ async def main(balance: float, duration: int, live_preflight: bool):
     print("=" * 60)
     print()
 
+    run_id = datetime.now(timezone.utc).strftime("paper_%Y%m%dT%H%M%SZ")
+    manifest = {
+        "run_id": run_id,
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "git_commit": _git_commit(),
+        "argv": sys.argv,
+        "balance": balance,
+        "duration_s": duration,
+        "mode": "paper",
+        "orders": "simulated_only",
+        "market": _market_snapshot(current),
+        "fee_snapshot": fee_snapshot,
+        "live_preflight": preflight_snapshot,
+        "guardrails": _guardrail_snapshot(v3_strategy),
+        "environment": {
+            "binance_keys_present": _has_env("BINANCE_API_KEY") and _has_env("BINANCE_API_SECRET"),
+            "polymarket_private_key_present": _has_env("POLYMARKET_PRIVATE_KEY"),
+            "polymarket_api_creds_present": (
+                _has_env("POLYMARKET_API_KEY")
+                and _has_env("POLYMARKET_API_SECRET")
+                and _has_env("POLYMARKET_API_PASSPHRASE")
+            ),
+            "polygon_rpc_present": _has_env("POLYGON_RPC_URL"),
+            "polymarket_proxy_present": bool(_proxy),
+            "polymarket_ssl_verify": not _ssl_off,
+        },
+        "log_files": {
+            "thinking": "logs/thinking.jsonl",
+            "technical": "logs/technical.jsonl",
+            "trades": "logs/trades.jsonl",
+            "state": "logs/state.json",
+            "nautilus": "logs/nautilus.log",
+        },
+        "compliance_note": (
+            "Paper run only. Choose and verify a compliant live venue path before "
+            "real-money order placement."
+        ),
+    }
+    manifest_path = _write_run_manifest(manifest)
+    print(f"  Run manifest:      {manifest_path}")
+
     config = get_trading_config()
     node = TradingNode(config=config)
     node.add_data_client_factory("BINANCE", BinanceLiveDataClientFactory)
@@ -179,6 +284,8 @@ async def main(balance: float, duration: int, live_preflight: bool):
     log_engine.technical(
         "session_start",
         {
+            "run_id": run_id,
+            "manifest_path": str(manifest_path),
             "balance": balance,
             "duration": duration,
             "polymarket": "connected" if executor else "offline",
@@ -188,10 +295,8 @@ async def main(balance: float, duration: int, live_preflight: bool):
         },
     )
 
-    from src.v3_strategy import V3ProductionStrategy
-
     strategy_config = StrategyConfig(strategy_id="V3-PROD-001")
-    strategy = V3ProductionStrategy(
+    strategy = v3_strategy.V3ProductionStrategy(
         config=strategy_config,
         starting_balance=decimal_balance,
         polymarket_executor=executor,

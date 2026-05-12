@@ -4,7 +4,11 @@
 
 A 5-minute BTC up/down prediction bot for Polymarket, built on NautilusTrader. It reads Binance Futures leading indicators (OBI, CVD, funding rate, realized vol) and converts them into a binary Black-Scholes fair value, then trades when the edge clears the Polymarket taker fee barrier.
 
-**Current status:** Signal layer and logging are production-quality. Execution layer is undergoing V2 migration (Polymarket CLOB V2 went live 2026-04-28; V1 client no longer works in production). No live or paper trades have executed yet — zero P&L baseline.
+**Current status:** Paper calibration is active. The first 12-hour paper run lost
+9.2% and exposed YES-side, settlement, strike, risk-state, and price-diagnostic
+issues. The bot now runs conservative NO-only paper guardrails with YES in a
+shadow ledger, close-price settlement protection, side-specific edge gates, and
+full-suite verification. It is not live-capital ready.
 
 ## Stack
 
@@ -49,14 +53,15 @@ Binance Futures WS          Polymarket CLOB V2
 | Phase | Status | Goal |
 |-------|--------|------|
 | 0 — Truth & cleanup | ✅ Done | Delete dead code, fix FAIL_REPORT items, honest docs |
-| 1 — V2 migration | 🟡 In progress | py-clob-client-v2, dynamic fee lookup, pUSD preflight |
-| 2 — Honest backtest | ⏳ Pending | Real L2 recorder; CLOB-replay executor with slippage |
-| 3 — Shadow validation | ⏳ Pending | ≥10 days log-only; Sharpe ≥ 1.0 gate before live |
-| 4 — Real exec wiring | ⏳ Pending | Nautilus exec-client lifecycle, fill tracking |
-| 5 — Live pilot | ⏳ Pending | Tiny capital; two-strike auto-halt |
-| 6 — MM pivot (conditional) | ⏳ Conditional | Only if Phase 3 Sharpe < 1.0 |
+| A — Evidence logging | 🟡 In progress | Per-run manifests and actionable price-failure taxonomy |
+| B — NO-only calibration | ⏳ Next | 3-4h, 12h, then 24h paper ladder with current guardrails |
+| C — Shadow experiments | ⏳ Next | YES quarantine, pace-cap, and calibration-filter shadow lanes |
+| D — Venue decision | ⏳ Required | Choose a compliant International CLOB or Polymarket US path |
+| E — Real exec readiness | ⏳ Pending | Fill tracking, partials, cancel/reconcile, kill switch |
+| F — Tiny live pilot | ⏳ Gated | Only after 10 trading days of clean paper/shadow evidence |
 
-See [docs/FUTURE.md](docs/FUTURE.md) for features not yet built.
+See [docs/PRODUCTION_READINESS_PLAN.md](docs/PRODUCTION_READINESS_PLAN.md) for
+the active roadmap and [docs/FUTURE.md](docs/FUTURE.md) for deferred features.
 
 ## Commands
 

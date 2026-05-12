@@ -4,7 +4,7 @@
 
 Automated trading system using NautilusTrader to predict 5-minute BTC up/down outcomes on Polymarket. Uses Binance Futures leading indicators (OBI, CVD, momentum, funding) combined with a Binary Black-Scholes fair-value model to identify edges vs. the Polymarket CLOB price.
 
-**Honest constraint:** CLOB taker fees are market/category-specific and must be fetched dynamically before edge is trusted. Shadow validate for ≥10 trading days before deploying capital.
+**Honest constraint:** CLOB taker fees are market/category-specific and must be fetched dynamically before edge is trusted. Shadow validate for ≥10 trading days before deploying capital, and choose a compliant venue path before any live-money work.
 
 ---
 
@@ -84,12 +84,14 @@ See `docs/FUTURE.md` for MEV protection (FastLane/Chainlink SVR) — not yet imp
 | Phase | Status | Goal |
 |-------|--------|------|
 | 0 — Truth & cleanup | ✅ Done | Dead code removed, FAIL_REPORT resolved, honest docs |
-| 1 — CLOB V2 migration | 🟡 In progress | py-clob-client-v2, dynamic fee lookup, pUSD preflight, V2 endpoints |
-| 2 — Honest backtest | ⏳ Pending | Real L2 recorder; CLOB-replay executor with slippage/fees |
-| 3 — Shadow validation | ⏳ Pending | ≥10 days, log-only; Sharpe ≥1.0 gate |
-| 4 — Real exec wiring | ⏳ Pending | Nautilus exec-client, fills, partials |
-| 5 — Live pilot | ⏳ Pending | Tiny capital; two-strike auto-halt |
-| 6 — MM pivot | ⏳ Conditional | If Phase 3 Sharpe < 1.0: maker market-making strategy |
+| A — Evidence logging | 🟡 In progress | Per-run manifests and actionable price-failure taxonomy |
+| B — NO-only calibration | ⏳ Next | 3-4h, 12h, then 24h paper ladder with current guardrails |
+| C — Shadow experiments | ⏳ Next | YES quarantine, pace-cap, and calibration-filter shadow lanes |
+| D — Venue decision | ⏳ Required | Choose a compliant International CLOB or Polymarket US path |
+| E — Real exec readiness | ⏳ Pending | Fill tracking, partial fills, cancel/reconcile, kill switch |
+| F — Tiny live pilot | ⏳ Gated | Only after 10 trading days of clean paper/shadow evidence |
+
+The active roadmap is `docs/PRODUCTION_READINESS_PLAN.md`.
 
 ---
 

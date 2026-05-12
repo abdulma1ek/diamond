@@ -25,6 +25,7 @@ from nautilus_trader.common.enums import LogColor
 from nautilus_trader.model.objects import Price
 
 from src.pricing import fair_value_yes, polymarket_fee, taker_adjusted_edge
+from src.execution import OrderBookDiagnostic
 from src.paper_strategy import PaperTradingStrategy
 from src.log_engine import LogEngine, ModelState
 from src.shadow_trader import ShadowLedger, ShadowPrediction
@@ -197,6 +198,8 @@ class V3ProductionStrategy(PaperTradingStrategy):
         self._risk_block_suppressed: int = 0
         self._last_poly_price_source: str = "NONE"
         self._last_poly_price_age_s: float | None = None
+        self._last_poly_price_issue: str = ""
+        self._last_poly_price_detail: dict[str, object] = {}
         self._strike_window_ts: int = 0
         self._late_strike_window_ts: int = 0
         self._last_settlement_delay_log_ns: int = 0
@@ -702,6 +705,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
 
         if market_yes is None or market_no is None:
             if self.executor:
+                price_issue = self._last_poly_price_issue or "unknown"
                 reason = f"Polymarket prices unavailable ({market_phase})"
                 self.trades_skipped += 1
                 self.le.thinking(
@@ -712,6 +716,8 @@ class V3ProductionStrategy(PaperTradingStrategy):
                         "direction": direction,
                         "score": float(signal_score),
                         "source": source,
+                        "price_issue": price_issue,
+                        "price_detail": self._last_poly_price_detail,
                         "fv": float(fv_yes),
                         "market_phase": market_phase,
                         "time_left": int(time_left_s),
@@ -723,6 +729,8 @@ class V3ProductionStrategy(PaperTradingStrategy):
                         "status": "failed",
                         "source": source,
                         "direction": direction,
+                        "price_issue": price_issue,
+                        "price_detail": self._last_poly_price_detail,
                         "market_phase": market_phase,
                         "time_left": int(time_left_s),
                     },
@@ -1492,8 +1500,11 @@ class V3ProductionStrategy(PaperTradingStrategy):
         """Get Polymarket YES/NO prices as floats (for logging)."""
         self._last_poly_price_source = "NONE"
         self._last_poly_price_age_s = None
+        self._last_poly_price_issue = ""
+        self._last_poly_price_detail = {}
 
         if not self._current_window:
+            self._set_price_issue("no_market_window")
             return None, None
 
         yes_id = InstrumentId.from_str(f"{self._current_window.yes_token_id}.POLY")
@@ -1501,34 +1512,74 @@ class V3ProductionStrategy(PaperTradingStrategy):
 
         now_ns = self.clock.timestamp_ns()
 
-        if not force_refresh and yes_id in self._poly_books and no_id in self._poly_books:
-            y_book = self._poly_books[yes_id]
-            n_book = self._poly_books[no_id]
-            age_ns = max(now_ns - y_book.ts_last, now_ns - n_book.ts_last)
+        if not force_refresh:
+            missing_wss = []
+            if yes_id not in self._poly_books:
+                missing_wss.append("YES")
+            if no_id not in self._poly_books:
+                missing_wss.append("NO")
 
-            # Check if both books have been updated recently
-            if age_ns < POLY_PRICE_STALENESS_NS:
-                if y_book.best_ask_price() > 0 and n_book.best_ask_price() > 0:
-                    p_yes = float(y_book.best_ask_price())
-                    p_no = float(n_book.best_ask_price())
-                    # Filter out empty book signals (1.0)
-                    if p_yes < 1.0 and p_no < 1.0:
-                        self._last_poly_price_source = "WSS"
-                        self._last_poly_price_age_s = age_ns / 1_000_000_000
-                        return p_yes, p_no
+            if not missing_wss:
+                y_book = self._poly_books[yes_id]
+                n_book = self._poly_books[no_id]
+                y_age_s = (now_ns - y_book.ts_last) / 1_000_000_000
+                n_age_s = (now_ns - n_book.ts_last) / 1_000_000_000
+                age_ns = max(now_ns - y_book.ts_last, now_ns - n_book.ts_last)
+
+                # Check if both books have been updated recently
+                if age_ns < POLY_PRICE_STALENESS_NS:
+                    if y_book.best_ask_price() > 0 and n_book.best_ask_price() > 0:
+                        p_yes = float(y_book.best_ask_price())
+                        p_no = float(n_book.best_ask_price())
+                        # Filter out empty book signals (1.0)
+                        if p_yes < 1.0 and p_no < 1.0:
+                            self._last_poly_price_source = "WSS"
+                            self._last_poly_price_age_s = age_ns / 1_000_000_000
+                            return p_yes, p_no
+
+                        self._set_price_issue(
+                            "wss_invalid_ask",
+                            {
+                                "yes_ask": p_yes,
+                                "no_ask": p_no,
+                                "yes_age_s": y_age_s,
+                                "no_age_s": n_age_s,
+                            },
+                        )
+                    else:
+                        self._set_price_issue(
+                            "wss_missing_ask",
+                            {
+                                "yes_ask": float(y_book.best_ask_price()),
+                                "no_ask": float(n_book.best_ask_price()),
+                                "yes_age_s": y_age_s,
+                                "no_age_s": n_age_s,
+                            },
+                        )
+                else:
+                    self._set_price_issue(
+                        "wss_stale",
+                        {"yes_age_s": y_age_s, "no_age_s": n_age_s},
+                    )
+                    self.log.debug("WSS books stale - falling back to REST")
             else:
-                self.log.debug("WSS books stale - falling back to REST")
+                self._set_price_issue(
+                    "wss_missing_book",
+                    {"missing_sides": missing_wss},
+                )
 
         # REST fallback
         if self.executor:
-            yes_book = self.executor.get_order_book(
+            yes_diag = self.executor.get_order_book_diagnostic(
                 self._current_window.yes_token_id,
                 force_refresh=force_refresh,
             )
-            no_book = self.executor.get_order_book(
+            no_diag = self.executor.get_order_book_diagnostic(
                 self._current_window.no_token_id,
                 force_refresh=force_refresh,
             )
+            yes_book = yes_diag.snapshot if yes_diag.ok else None
+            no_book = no_diag.snapshot if no_diag.ok else None
             if yes_book and no_book:
                 p_yes = float(yes_book.best_ask)
                 p_no = float(no_book.best_ask)
@@ -1538,7 +1589,67 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     self._last_poly_price_age_s = 0.0
                     return p_yes, p_no
 
+            self._set_price_issue(
+                self._rest_price_issue(yes_diag.status, no_diag.status),
+                {
+                    "yes": self._book_diag_detail(yes_diag),
+                    "no": self._book_diag_detail(no_diag),
+                },
+            )
+        else:
+            self._set_price_issue("no_executor")
+
         return None, None
+
+    def _set_price_issue(
+        self,
+        issue: str,
+        detail: dict[str, object] | None = None,
+    ) -> None:
+        """Remember the latest price lookup failure for structured logs."""
+        self._last_poly_price_issue = issue
+        self._last_poly_price_detail = detail or {}
+
+    def _rest_price_issue(self, yes_status: str, no_status: str) -> str:
+        """Collapse YES/NO REST statuses into one stable diagnostic label."""
+        statuses = {yes_status, no_status}
+        priority = [
+            "api_geoblocked",
+            "api_auth_error",
+            "api_rate_limited",
+            "api_matching_restart",
+            "api_timeout",
+            "api_error",
+            "empty_book",
+            "missing_ask",
+            "invalid_ask",
+        ]
+        for status in priority:
+            if status in statuses:
+                return f"rest_{status}"
+        if statuses <= {"ok", "ok_thin_bid"}:
+            return "rest_invalid_combined_price"
+        return "rest_unavailable"
+
+    def _book_diag_detail(
+        self,
+        diagnostic: OrderBookDiagnostic,
+    ) -> dict[str, object]:
+        """Return JSON-safe order book diagnostic details."""
+        detail: dict[str, object] = {
+            "status": diagnostic.status,
+            "cached": diagnostic.cached,
+            "bid_levels": diagnostic.bid_levels,
+            "ask_levels": diagnostic.ask_levels,
+            "bid_depth": float(diagnostic.bid_depth),
+            "ask_depth": float(diagnostic.ask_depth),
+        }
+        if diagnostic.snapshot is not None:
+            detail["best_bid"] = float(diagnostic.snapshot.best_bid)
+            detail["best_ask"] = float(diagnostic.snapshot.best_ask)
+        if diagnostic.error:
+            detail["error"] = diagnostic.error
+        return detail
 
     def _get_poly_prices_decimal(
         self,

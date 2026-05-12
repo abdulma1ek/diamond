@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, PropertyMock, patch
 from nautilus_trader.model.objects import Price
 from nautilus_trader.trading.config import StrategyConfig
 
+from src.execution import OrderBookDiagnostic
 from src.strategy import SignalGenerationStrategy
 from src.v3_strategy import (
     V3ProductionStrategy,
@@ -59,3 +60,42 @@ def test_v3_on_stop_uses_ledger_aware_settlement_path():
 
     mock_settle.assert_called_once_with(event=None, print_scoreboard=False)
     mock_base_stop.assert_called_once_with(strategy)
+
+
+def test_v3_rest_price_issue_prioritizes_actionable_api_status():
+    strategy = V3ProductionStrategy(
+        config=StrategyConfig(strategy_id="V3-DIAG-TEST"),
+        log_engine=MagicMock(),
+    )
+
+    assert (
+        strategy._rest_price_issue("api_rate_limited", "empty_book")
+        == "rest_api_rate_limited"
+    )
+    assert (
+        strategy._rest_price_issue("ok", "missing_ask")
+        == "rest_missing_ask"
+    )
+    assert (
+        strategy._rest_price_issue("ok", "ok_thin_bid")
+        == "rest_invalid_combined_price"
+    )
+
+
+def test_v3_book_diag_detail_is_json_safe():
+    strategy = V3ProductionStrategy(
+        config=StrategyConfig(strategy_id="V3-DIAG-DETAIL-TEST"),
+        log_engine=MagicMock(),
+    )
+    diagnostic = OrderBookDiagnostic(
+        status="api_timeout",
+        token_id="0xYES",
+        error="timed out",
+    )
+
+    detail = strategy._book_diag_detail(diagnostic)
+
+    assert detail["status"] == "api_timeout"
+    assert detail["bid_depth"] == 0.0
+    assert detail["ask_depth"] == 0.0
+    assert detail["error"] == "timed out"
