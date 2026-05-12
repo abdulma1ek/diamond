@@ -1,5 +1,9 @@
 from nautilus_trader.trading.strategy import StrategyConfig
-from src.strategy import SignalGenerationStrategy, STALENESS_THRESHOLD_NS
+from src.strategy import (
+    SignalGenerationStrategy,
+    STALENESS_LOG_INTERVAL_NS,
+    STALENESS_THRESHOLD_NS,
+)
 
 class StalenessTestStrategy(SignalGenerationStrategy):
     def __init__(self, config):
@@ -64,3 +68,45 @@ def test_hft_staleness_precision():
     strategy.mock_now_ns = ts_event_ns + STALENESS_THRESHOLD_NS - 1
     assert not strategy._is_data_stale()
     assert not strategy.panicked
+
+
+def test_staleness_logging_throttles_and_summarizes_recovery():
+    config = StrategyConfig()
+    strategy = StalenessTestStrategy(config=config)
+    start_ns = 1_000_000_000
+
+    should_log, msg = strategy._record_stale_latency(
+        now_ns=start_ns,
+        latency_ns=STALENESS_THRESHOLD_NS + 1,
+    )
+    assert should_log
+    assert "CRITICAL STALENESS" in msg
+
+    should_log, msg = strategy._record_stale_latency(
+        now_ns=start_ns + 1_000_000_000,
+        latency_ns=STALENESS_THRESHOLD_NS + 2_000_000_000,
+    )
+    assert not should_log
+    assert msg == ""
+
+    should_log, msg = strategy._record_stale_latency(
+        now_ns=start_ns + STALENESS_LOG_INTERVAL_NS,
+        latency_ns=STALENESS_THRESHOLD_NS + 3_000_000_000,
+    )
+    assert should_log
+    assert "stale_for=30.0s" in msg
+    assert "max_latency=3500.00ms" in msg
+
+    recovered, msg = strategy._record_fresh_data(
+        now_ns=start_ns + STALENESS_LOG_INTERVAL_NS + 2_000_000_000,
+    )
+    assert recovered
+    assert "DATA FEED RECOVERED" in msg
+    assert "stale_for=32.0s" in msg
+    assert "max_latency=3500.00ms" in msg
+
+    recovered, msg = strategy._record_fresh_data(
+        now_ns=start_ns + STALENESS_LOG_INTERVAL_NS + 3_000_000_000,
+    )
+    assert not recovered
+    assert msg == ""

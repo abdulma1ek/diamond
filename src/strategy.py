@@ -46,6 +46,7 @@ DEFAULT_ORDER_SIZE: Quantity = Quantity.from_str("10.0")
 
 # Staleness threshold (500ms)
 STALENESS_THRESHOLD_NS: int = 500_000_000
+STALENESS_LOG_INTERVAL_NS: int = 30_000_000_000
 
 # Oracle-Lag Protection: No-Trade Zone (last 30 seconds of 5-minute window)
 NO_TRADE_ZONE_SECONDS: int = 30
@@ -221,6 +222,10 @@ class SignalGenerationStrategy(Strategy):
         # Latest spot price from trade ticks (for pricing engine)
         self.latest_spot: Price | None = None
         self.latest_feed_ts: int = 0
+        self._stale_active: bool = False
+        self._stale_started_ns: int = 0
+        self._last_stale_log_ns: int = 0
+        self._max_stale_latency_ns: int = 0
 
         # BS strike: None → use latest_spot (ATM). Override in subclasses to pin
         # the strike to the 5-minute window-open price for realistic backtest edge.
@@ -308,14 +313,68 @@ class SignalGenerationStrategy(Strategy):
         now_ns = self.clock.timestamp_ns()
         latency = now_ns - self.latest_feed_ts
         if latency > STALENESS_THRESHOLD_NS:
-            msg = f"CRITICAL STALENESS: Latency is {latency / 1_000_000:.2f}ms > {STALENESS_THRESHOLD_NS / 1_000_000:.2f}ms"
             if self.staleness_panic:
+                msg = self._format_staleness_msg(now_ns, latency)
                 self.log.error(msg)
                 self.panic(msg)
             else:
-                self.log.warning(msg)
+                should_log, msg = self._record_stale_latency(now_ns, latency)
+                if should_log:
+                    self.log.warning(msg)
             return True
+
+        recovered, msg = self._record_fresh_data(now_ns)
+        if recovered:
+            self.log.info(msg)
         return False
+
+    def _format_staleness_msg(self, now_ns: int, latency_ns: int) -> str:
+        """Format a staleness warning with duration context when available."""
+        msg = (
+            f"CRITICAL STALENESS: Latency is {latency_ns / 1_000_000:.2f}ms "
+            f"> {STALENESS_THRESHOLD_NS / 1_000_000:.2f}ms"
+        )
+        if self._stale_active and self._stale_started_ns:
+            stale_for_s = max(0.0, (now_ns - self._stale_started_ns) / 1_000_000_000)
+            max_latency_ns = max(self._max_stale_latency_ns, latency_ns)
+            msg += (
+                f" | stale_for={stale_for_s:.1f}s "
+                f"max_latency={max_latency_ns / 1_000_000:.2f}ms"
+            )
+        return msg
+
+    def _record_stale_latency(self, now_ns: int, latency_ns: int) -> tuple[bool, str]:
+        """Update stale state and return whether a warning should be emitted."""
+        self._max_stale_latency_ns = max(self._max_stale_latency_ns, latency_ns)
+
+        if not self._stale_active:
+            self._stale_active = True
+            self._stale_started_ns = now_ns
+            self._last_stale_log_ns = now_ns
+            return True, self._format_staleness_msg(now_ns, latency_ns)
+
+        if now_ns - self._last_stale_log_ns >= STALENESS_LOG_INTERVAL_NS:
+            self._last_stale_log_ns = now_ns
+            return True, self._format_staleness_msg(now_ns, latency_ns)
+
+        return False, ""
+
+    def _record_fresh_data(self, now_ns: int) -> tuple[bool, str]:
+        """Clear stale state and return a recovery summary if the feed recovered."""
+        if not self._stale_active:
+            return False, ""
+
+        stale_for_s = max(0.0, (now_ns - self._stale_started_ns) / 1_000_000_000)
+        max_latency_ms = self._max_stale_latency_ns / 1_000_000
+        self._stale_active = False
+        self._stale_started_ns = 0
+        self._last_stale_log_ns = 0
+        self._max_stale_latency_ns = 0
+        return (
+            True,
+            "DATA FEED RECOVERED: "
+            f"stale_for={stale_for_s:.1f}s max_latency={max_latency_ms:.2f}ms",
+        )
 
     def _is_in_no_trade_zone(self) -> bool:
         """Check if we are in the last 30 seconds of the 5-minute market window."""
