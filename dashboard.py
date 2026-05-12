@@ -11,6 +11,7 @@ import streamlit as st
 
 from src.dashboard_api import (
     compute_performance,
+    compute_performance_breakdowns,
     get_decisions,
     get_latest_evaluations,
     get_model_state,
@@ -502,6 +503,29 @@ h1, h2, h3, p {
     overflow-wrap: anywhere;
 }
 
+.breakdown-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.76rem;
+}
+
+.breakdown-table th,
+.breakdown-table td {
+    border-top: 1px solid rgba(94, 234, 212, 0.12);
+    padding: 0.42rem 0.35rem;
+    text-align: right;
+}
+
+.breakdown-table th:first-child,
+.breakdown-table td:first-child {
+    text-align: left;
+}
+
+.breakdown-table th {
+    color: var(--muted);
+    font-weight: 800;
+}
+
 .empty {
     color: var(--muted);
     border: 1px solid rgba(94, 234, 212, 0.13);
@@ -614,6 +638,7 @@ def render_dashboard(decision_limit: int) -> None:
     open_trades = list(reversed(get_open_trades()))[:8]
     settlements = list(reversed(get_settlements(limit=8)))
     performance = compute_performance()
+    breakdowns = compute_performance_breakdowns()
 
     render_topbar(state, running)
     render_metrics(state, performance, running)
@@ -633,6 +658,7 @@ def render_dashboard(decision_limit: int) -> None:
         render_polymarket_window(state, evaluations, decisions, running)
         render_signal_factors(state, latest_eval)
         render_terminal(decisions, settlements)
+        render_performance_breakdowns(breakdowns)
         render_open_trades(open_trades, state, running)
         render_settlements(settlements)
 
@@ -1198,6 +1224,53 @@ def settlement_line(item: dict[str, Any]) -> str:
     pnl = fmt_money(item.get("pnl"), 2)
     move = fmt_signed(item.get("btc_move"), 2)
     return f"{time_text} | SETTLE   | {result} {direction} | pnl {pnl} | move {move}"
+
+
+def render_performance_breakdowns(breakdowns: Any) -> None:
+    sections = [
+        ("Side", breakdowns.by_side),
+        ("Price", breakdowns.by_price),
+        ("Edge", breakdowns.by_edge),
+        ("Clock", breakdowns.by_time_left),
+    ]
+    blocks = []
+    for title, rows in sections:
+        body = "".join(breakdown_row(row) for row in rows[:4])
+        if not body:
+            body = '<tr><td colspan="5" class="trade-meta">No settled trades.</td></tr>'
+        blocks.append(
+            f"""
+            <div class="section-title">{safe_text(title)}</div>
+            <table class="breakdown-table">
+                <thead>
+                    <tr><th>Bucket</th><th>N</th><th>WR</th><th>PnL</th><th>Edge</th></tr>
+                </thead>
+                <tbody>{body}</tbody>
+            </table>
+            """
+        )
+
+    st.markdown(
+        f"""
+        <div class="panel">
+            <div class="section-title">Performance Breakdown</div>
+            {''.join(blocks)}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def breakdown_row(row: Any) -> str:
+    return (
+        "<tr>"
+        f"<td>{safe_text(row.label)}</td>"
+        f"<td>{row.trades}</td>"
+        f"<td>{fmt_pct(row.win_rate, 1)}</td>"
+        f"<td>{fmt_money(row.pnl, 2)}</td>"
+        f"<td>{fmt_signed(row.avg_edge, 3)}</td>"
+        "</tr>"
+    )
 
 
 def render_open_trades(

@@ -198,6 +198,29 @@ class PerformanceMetrics:
     max_consecutive_losses: int = 0
 
 
+@dataclass
+class BreakdownRow:
+    """One grouped performance row for calibration diagnostics."""
+
+    label: str
+    trades: int = 0
+    wins: int = 0
+    losses: int = 0
+    win_rate: Decimal = Decimal("0")
+    pnl: Decimal = Decimal("0")
+    avg_edge: Decimal = Decimal("0")
+
+
+@dataclass
+class PerformanceBreakdowns:
+    """Grouped paper-run performance for strategy tuning."""
+
+    by_side: list[BreakdownRow]
+    by_price: list[BreakdownRow]
+    by_edge: list[BreakdownRow]
+    by_time_left: list[BreakdownRow]
+
+
 def compute_performance() -> PerformanceMetrics:
     """Compute performance metrics from the trade ledger."""
     m = PerformanceMetrics()
@@ -260,6 +283,26 @@ def compute_performance() -> PerformanceMetrics:
         m.consecutive_losses = abs(streak)
 
     return m
+
+
+def compute_performance_breakdowns() -> PerformanceBreakdowns:
+    """Compute grouped trade performance from paired opens and settlements."""
+    pairs = _paired_open_settles()
+    return PerformanceBreakdowns(
+        by_side=_summarize_pairs(pairs, lambda open_, _settle: open_.get("direction", "")),
+        by_price=_summarize_pairs(
+            pairs,
+            lambda open_, _settle: _price_bucket(open_.get("entry_price")),
+        ),
+        by_edge=_summarize_pairs(
+            pairs,
+            lambda open_, _settle: _edge_bucket(open_.get("edge")),
+        ),
+        by_time_left=_summarize_pairs(
+            pairs,
+            lambda open_, _settle: _time_left_bucket(open_.get("time_left")),
+        ),
+    )
 
 
 # ── Signal Time Series ──────────────────────────────────────────
@@ -344,6 +387,108 @@ def _trade_key(trade: dict) -> tuple[str, str, str]:
         str(trade.get("btc_entry", "")),
         str(trade.get("entry_price", "")),
     )
+
+
+def _paired_open_settles(limit: int = 1000) -> list[tuple[dict, dict]]:
+    """Pair paper open/settle events in ledger order."""
+    trades = _read_jsonl(TRADES_LOG, limit)
+    opens = [t for t in trades if t.get("event") == "open"]
+    settles = [t for t in trades if t.get("event") == "settle"]
+    return list(zip(opens, settles))
+
+
+def _summarize_pairs(
+    pairs: list[tuple[dict, dict]],
+    key_fn,
+) -> list[BreakdownRow]:
+    grouped: dict[str, list[tuple[dict, dict]]] = {}
+    for open_, settle in pairs:
+        label = str(key_fn(open_, settle) or "unknown")
+        grouped.setdefault(label, []).append((open_, settle))
+
+    rows: list[BreakdownRow] = []
+    for label, items in grouped.items():
+        trades = len(items)
+        wins = sum(1 for _open, settle in items if settle.get("correct", False))
+        losses = trades - wins
+        pnl = sum(
+            (Decimal(str(settle.get("pnl", 0))) for _open, settle in items),
+            Decimal("0"),
+        )
+        edges = [
+            Decimal(str(open_.get("edge", 0)))
+            for open_, _settle in items
+            if open_.get("edge") is not None
+        ]
+        rows.append(
+            BreakdownRow(
+                label=label,
+                trades=trades,
+                wins=wins,
+                losses=losses,
+                win_rate=(
+                    Decimal(str(wins)) / Decimal(str(trades)) * Decimal("100")
+                    if trades
+                    else Decimal("0")
+                ),
+                pnl=pnl,
+                avg_edge=(
+                    sum(edges, Decimal("0")) / Decimal(str(len(edges)))
+                    if edges
+                    else Decimal("0")
+                ),
+            )
+        )
+
+    return sorted(rows, key=lambda row: row.pnl, reverse=True)
+
+
+def _price_bucket(value) -> str:
+    price = _as_float(value)
+    if price is None:
+        return "unknown"
+    if price < 0.25:
+        return "<0.25"
+    if price < 0.50:
+        return "0.25-0.49"
+    if price < 0.75:
+        return "0.50-0.74"
+    return ">=0.75"
+
+
+def _edge_bucket(value) -> str:
+    edge = _as_float(value)
+    if edge is None:
+        return "unknown"
+    if edge < 0.05:
+        return "<0.05"
+    if edge < 0.10:
+        return "0.05-0.10"
+    if edge < 0.20:
+        return "0.10-0.20"
+    return ">=0.20"
+
+
+def _time_left_bucket(value) -> str:
+    seconds = _as_float(value)
+    if seconds is None:
+        return "unknown"
+    if seconds < 60:
+        return "<60s"
+    if seconds < 120:
+        return "60-119s"
+    if seconds < 180:
+        return "120-179s"
+    if seconds < 240:
+        return "180-239s"
+    return "240s+"
+
+
+def _as_float(value) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def _read_jsonl(path: Path, limit: int) -> list[dict]:

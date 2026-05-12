@@ -54,10 +54,31 @@ SIGNAL_COOLDOWN_S = 30
 MAX_STAKE_FRACTION = Decimal("0.15")
 
 # Price safeguard: don't buy tokens above this (poor risk/reward)
-MAX_TOKEN_PRICE = Decimal("0.98")
+MIN_TOKEN_PRICE = Decimal("0.25")
+MAX_TOKEN_PRICE = Decimal("0.75")
 
 # Minimum edge required to execute a trade
 MIN_EDGE = Decimal("0.04")
+
+# Evidence guardrails from the 2026-05-12 12h paper run. The edge here is
+# already fee-adjusted by taker_adjusted_edge().
+ENABLE_YES_TRADES = False
+MIN_ADJUSTED_EDGE_BY_SIDE: dict[str, Decimal] = {
+    "YES": Decimal("0.20"),
+    "NO": Decimal("0.10"),
+}
+
+# Trade pacing and damage control.
+MAX_TRADES_PER_HOUR = 6
+TRADE_PACE_WINDOW_S = 3600
+LOSS_STREAK_LIMIT = 2
+LOSS_STREAK_PAUSE_S = 15 * 60
+
+# Polymarket prices used for trading should be fresh or force-refreshed.
+POLY_PRICE_STALENESS_NS = 3_000_000_000
+
+# Avoid thousands of duplicate logs after a hard risk halt.
+RISK_BLOCK_LOG_INTERVAL_NS = 300_000_000_000
 
 # Diagnostic logging interval
 DIAG_INTERVAL_S = 30
@@ -126,6 +147,15 @@ class V3ProductionStrategy(PaperTradingStrategy):
         self.trades_skipped = 0
         self._last_trade_time: float = 0.0
         self._last_diag_time: float = 0.0
+        self._trade_timestamps: Deque[float] = deque(maxlen=200)
+        self._loss_streak: int = 0
+        self._loss_streak_pause_until: float = 0.0
+        self._last_risk_block_log_ns: int = 0
+        self._last_risk_block_signature: str = ""
+        self._risk_block_suppressed: int = 0
+        self._last_poly_price_source: str = "NONE"
+        self._last_poly_price_age_s: float | None = None
+        self._strike_window_ts: int = 0
 
         # ── Model State (written to state.json for dashboard) ────
         self._state = ModelState()
@@ -148,6 +178,18 @@ class V3ProductionStrategy(PaperTradingStrategy):
                 "ema_alpha": {"obi": float(OBI_EMA_ALPHA), "cvd": float(CVD_EMA_ALPHA)},
                 "cooldown_s": SIGNAL_COOLDOWN_S,
                 "max_stake": float(MAX_STAKE_FRACTION),
+                "guardrails": {
+                    "enable_yes_trades": ENABLE_YES_TRADES,
+                    "min_token_price": float(MIN_TOKEN_PRICE),
+                    "max_token_price": float(MAX_TOKEN_PRICE),
+                    "min_adjusted_edge": {
+                        side: float(edge)
+                        for side, edge in MIN_ADJUSTED_EDGE_BY_SIDE.items()
+                    },
+                    "max_trades_per_hour": MAX_TRADES_PER_HOUR,
+                    "loss_streak_limit": LOSS_STREAK_LIMIT,
+                    "loss_streak_pause_s": LOSS_STREAK_PAUSE_S,
+                },
             },
         )
 
@@ -426,6 +468,10 @@ class V3ProductionStrategy(PaperTradingStrategy):
         time_left_s = (
             max(1, self._current_window.end_ts - now_s) if self._current_window else 300
         )
+        if self.K is None:
+            self.log.debug("Skipping evaluation snapshot until strike is available")
+            return
+
         fv = fair_value_yes(
             S=self.latest_spot,
             K=self.K,
@@ -512,6 +558,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     - Decimal(str(market_no or 0.5))
                 ),
                 "price_source": self._get_price_source(),
+                "price_age_s": self._last_poly_price_age_s,
                 "time_left": int(time_left_s),
             },
         )
@@ -559,6 +606,20 @@ class V3ProductionStrategy(PaperTradingStrategy):
                 self.le.technical("market_window", {"status": "unavailable"})
                 return
 
+        if self.K is None:
+            self.trades_skipped += 1
+            self.le.thinking(
+                "decision",
+                {
+                    "action": "SKIP",
+                    "reason": "Strike unavailable for current market window",
+                    "direction": direction,
+                    "score": float(signal_score),
+                },
+            )
+            self.log.info("SKIP | Strike unavailable for current market window")
+            return
+
         # Oracle-Lag Protection Check
         if self._is_in_no_trade_zone():
             self.log.warning("SIGNAL BLOCKED: Within 30s No-Trade Zone (Oracle Lag Protection)")
@@ -575,7 +636,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
         )
 
         # ── Get executable Polymarket prices ─────────────────────
-        market_yes, market_no = self._get_poly_prices_decimal()
+        market_yes, market_no = self._get_poly_prices_decimal(force_refresh=True)
         source = self._get_price_source()
 
         if market_yes is None or market_no is None:
@@ -696,32 +757,51 @@ class V3ProductionStrategy(PaperTradingStrategy):
             "vol": round(vol, 6),
             "time_left": int(time_left_s),
             "balance": float(self.paper.balance),
+            "price_age_s": self._last_poly_price_age_s,
+            "loss_streak": self._loss_streak,
         }
 
-        # ── Gate 1: Price too high (poor R/R) ────────────────────
-        if target_market >= MAX_TOKEN_PRICE:
+        # ── Gate 1: YES quarantine until it earns its way back ───
+        if direction == "YES" and not ENABLE_YES_TRADES:
             reasoning["action"] = "SKIP"
             reasoning["reason"] = (
-                f"Price {target_market:.2f} >= {MAX_TOKEN_PRICE} (poor R/R)"
+                "YES side quarantined after 2026-05-12 paper run "
+                "(3W/15L); shadow only until recalibrated"
             )
             self.trades_skipped += 1
             self.le.thinking("decision", reasoning)
-            self.log.info(f"SKIP | Price {target_market:.2f} too high")
+            self.log.info("SKIP | YES side quarantined for calibration")
             return
 
-        # ── Gate 2: Insufficient edge ────────────────────────────
-        if adj_edge < 0:
+        # ── Gate 2: Price band (avoid longshot/favorite traps) ───
+        if target_market < MIN_TOKEN_PRICE or target_market >= MAX_TOKEN_PRICE:
+            reasoning["action"] = "SKIP"
+            reasoning["reason"] = (
+                f"Price {target_market:.2f} outside "
+                f"{MIN_TOKEN_PRICE:.2f}-{MAX_TOKEN_PRICE:.2f} calibration band"
+            )
+            self.trades_skipped += 1
+            self.le.thinking("decision", reasoning)
+            self.log.info(f"SKIP | Price {target_market:.2f} outside calibration band")
+            return
+
+        # ── Gate 3: Insufficient adjusted edge ───────────────────
+        required_adj_edge = MIN_ADJUSTED_EDGE_BY_SIDE.get(direction, Decimal("0.10"))
+        reasoning["required_adjusted_edge"] = float(required_adj_edge)
+        if adj_edge < required_adj_edge:
             reasoning["action"] = "SKIP"
             reasoning["reason"] = (
                 f"{direction} signal passed, but fee-adjusted edge {adj_edge:+.4f} "
-                f"is below zero after fee {fee_per_share:.4f}"
+                f"is below required {required_adj_edge:+.4f} after fee {fee_per_share:.4f}"
             )
             self.trades_skipped += 1
             self.le.thinking("decision", reasoning)
-            self.log.info(f"SKIP | Edge {adj_edge:+.4f} insufficient")
+            self.log.info(
+                f"SKIP | Edge {adj_edge:+.4f} below required {required_adj_edge:+.4f}"
+            )
             return
 
-        # ── Gate 3: Risk manager ─────────────────────────────────
+        # ── Gate 4: Risk manager ─────────────────────────────────
         if self.risk_manager:
             now_ns = self.clock.timestamp_ns()
             if not self.risk_manager.can_trade(now_ns):
@@ -733,15 +813,47 @@ class V3ProductionStrategy(PaperTradingStrategy):
                 reasoning["risk_status"] = self._state.risk_status
                 reasoning["risk_reason"] = risk_reason
                 self.trades_skipped += 1
-                self.le.thinking("decision", reasoning)
-                self.le.technical(
-                    "risk_block",
-                    {
-                        "status": self._state.risk_status,
-                        "reason": risk_reason,
-                    },
-                )
+                if self._should_log_risk_block(now_ns, self._state.risk_status, risk_reason):
+                    reasoning["suppressed_blocks"] = self._risk_block_suppressed
+                    self.le.thinking("decision", reasoning)
+                    self.le.technical(
+                        "risk_block",
+                        {
+                            "status": self._state.risk_status,
+                            "reason": risk_reason,
+                            "suppressed_since_last": self._risk_block_suppressed,
+                        },
+                    )
+                    self._risk_block_suppressed = 0
+                else:
+                    self._risk_block_suppressed += 1
                 return
+
+        # ── Gate 5: Loss-streak pause ────────────────────────────
+        if now < self._loss_streak_pause_until:
+            remaining = int(self._loss_streak_pause_until - now)
+            reasoning["action"] = "SKIP"
+            reasoning["reason"] = (
+                f"Loss-streak pause active: {self._loss_streak} losses, "
+                f"{remaining}s remaining"
+            )
+            self.trades_skipped += 1
+            self.le.thinking("decision", reasoning)
+            self.log.info(f"SKIP | Loss-streak pause active ({remaining}s)")
+            return
+
+        # ── Gate 6: Trade pacing ─────────────────────────────────
+        recent_trades = self._recent_trade_count(now)
+        if recent_trades >= MAX_TRADES_PER_HOUR:
+            reasoning["action"] = "SKIP"
+            reasoning["reason"] = (
+                f"Trade pace limit reached: {recent_trades}/{MAX_TRADES_PER_HOUR} "
+                "trades in the last hour"
+            )
+            self.trades_skipped += 1
+            self.le.thinking("decision", reasoning)
+            self.log.info("SKIP | Trade pace limit reached")
+            return
 
         # Kelly sizing (capped at MAX_STAKE_FRACTION)
         stake_fraction = Decimal("0.10")
@@ -785,6 +897,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
 
         self.total_trades += 1
         self._last_trade_time = now
+        self._trade_timestamps.append(now)
         reasoning["action"] = "TRADE"
         reasoning["reason"] = (
             f"Buying {direction} because score {signal_score:+.4f} cleared "
@@ -809,6 +922,9 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     "fee": float(fee_per_share),
                     "fv": float(target_fv),
                     "signal_score": float(signal_score),
+                    "time_left": int(time_left_s),
+                    "source": source,
+                    "required_adjusted_edge": float(required_adj_edge),
                     "balance_after": float(self.paper.balance),
                     "equity_after": float(self.paper.equity),
                 }
@@ -835,22 +951,36 @@ class V3ProductionStrategy(PaperTradingStrategy):
         """Fetch current 5-min market and sync strike + WSS actor."""
         super()._refresh_market_window()
         if self._current_window:
+            window_ts = self._current_window.start_ts
+            strike_needs_refresh = window_ts != self._strike_window_ts or self.K is None
+
             # Detect market type
             self._is_up_down = "Up or Down" in self._current_window.question
-            
-            # Sync strike K
-            strike = self._current_window.strike
-            if strike == 0:
-                strike = self._parse_strike_from_question(self._current_window.question)
 
-            # For Up/Down markets, if we still have no strike,
-            # we initialize K from the latest spot if we are at/near the window start
-            if self._is_up_down and strike == 0 and self.latest_spot:
-                strike = float(self.latest_spot)
-                self.log.info(f"V3 Strategy: Up/Down market detected, initializing strike K={strike:.2f} from spot")
+            if strike_needs_refresh:
+                if window_ts != self._strike_window_ts:
+                    self.K = None
 
-            if strike > 0:
-                self.K = Price.from_str(f"{strike:.2f}")
+                # Sync strike K once per market window. Re-pricing the strike
+                # mid-window turns the binary FV into a moving target.
+                strike = self._current_window.strike
+                if strike == 0:
+                    strike = self._parse_strike_from_question(
+                        self._current_window.question
+                    )
+
+                # For Up/Down markets, if we still have no strike, initialize
+                # from latest spot only once at first sight of the window.
+                if self._is_up_down and strike == 0 and self.latest_spot:
+                    strike = float(self.latest_spot)
+                    self.log.info(
+                        "V3 Strategy: Up/Down market detected, "
+                        f"initializing strike K={strike:.2f} from spot"
+                    )
+
+                if strike > 0:
+                    self.K = Price.from_str(f"{strike:.2f}")
+                    self._strike_window_ts = window_ts
 
             # Prune old books from cache to prevent "sticking" to dead markets
             if len(self._poly_books) > 10:
@@ -873,6 +1003,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
         settled = self.paper.settle_predictions(Decimal(str(self.latest_spot)))
 
         for pred in settled:
+            self._record_settlement_risk(pred.correct)
             self.le.trade(
                 {
                     "event": "settle",
@@ -964,68 +1095,126 @@ class V3ProductionStrategy(PaperTradingStrategy):
         self._state.risk_reason = reason
         return reason
 
-    def _get_poly_prices(self) -> tuple[float | None, float | None]:
+    def _recent_trade_count(self, now: float) -> int:
+        """Count trades in the configured pacing window."""
+        cutoff = now - TRADE_PACE_WINDOW_S
+        while self._trade_timestamps and self._trade_timestamps[0] < cutoff:
+            self._trade_timestamps.popleft()
+        return len(self._trade_timestamps)
+
+    def _record_settlement_risk(self, correct: bool) -> None:
+        """Update loss-streak throttle from a settled paper prediction."""
+        if correct:
+            if self._loss_streak > 0:
+                self.le.technical(
+                    "loss_streak_reset",
+                    {"previous_loss_streak": self._loss_streak},
+                )
+            self._loss_streak = 0
+            self._loss_streak_pause_until = 0.0
+            return
+
+        self._loss_streak += 1
+        if self._loss_streak >= LOSS_STREAK_LIMIT:
+            pause_until = time.time() + LOSS_STREAK_PAUSE_S
+            self._loss_streak_pause_until = max(
+                self._loss_streak_pause_until,
+                pause_until,
+            )
+            self.le.technical(
+                "loss_streak_pause",
+                {
+                    "loss_streak": self._loss_streak,
+                    "pause_s": LOSS_STREAK_PAUSE_S,
+                },
+            )
+
+    def _should_log_risk_block(
+        self,
+        now_ns: int,
+        status: str,
+        reason: str,
+    ) -> bool:
+        """Throttle duplicate hard-halt/pause logs while preserving summaries."""
+        signature = f"{status}:{reason}"
+        signature_changed = signature != self._last_risk_block_signature
+        interval_elapsed = (
+            now_ns - self._last_risk_block_log_ns >= RISK_BLOCK_LOG_INTERVAL_NS
+        )
+        if signature_changed or interval_elapsed:
+            self._last_risk_block_signature = signature
+            self._last_risk_block_log_ns = now_ns
+            return True
+        return False
+
+    def _get_poly_prices(
+        self,
+        force_refresh: bool = False,
+    ) -> tuple[float | None, float | None]:
         """Get Polymarket YES/NO prices as floats (for logging)."""
+        self._last_poly_price_source = "NONE"
+        self._last_poly_price_age_s = None
+
         if not self._current_window:
             return None, None
 
         yes_id = InstrumentId.from_str(f"{self._current_window.yes_token_id}.POLY")
         no_id = InstrumentId.from_str(f"{self._current_window.no_token_id}.POLY")
 
-        # Staleness threshold: 10 seconds
-        STALENESS_NS = 10_000_000_000
         now_ns = self.clock.timestamp_ns()
 
-        if yes_id in self._poly_books and no_id in self._poly_books:
+        if not force_refresh and yes_id in self._poly_books and no_id in self._poly_books:
             y_book = self._poly_books[yes_id]
             n_book = self._poly_books[no_id]
+            age_ns = max(now_ns - y_book.ts_last, now_ns - n_book.ts_last)
 
             # Check if both books have been updated recently
-            if (now_ns - y_book.ts_last < STALENESS_NS) and (
-                now_ns - n_book.ts_last < STALENESS_NS
-            ):
+            if age_ns < POLY_PRICE_STALENESS_NS:
                 if y_book.best_ask_price() > 0 and n_book.best_ask_price() > 0:
                     p_yes = float(y_book.best_ask_price())
                     p_no = float(n_book.best_ask_price())
                     # Filter out empty book signals (1.0)
                     if p_yes < 1.0 and p_no < 1.0:
+                        self._last_poly_price_source = "WSS"
+                        self._last_poly_price_age_s = age_ns / 1_000_000_000
                         return p_yes, p_no
             else:
                 self.log.debug("WSS books stale - falling back to REST")
 
         # REST fallback
         if self.executor:
-            yes_book = self.executor.get_order_book(self._current_window.yes_token_id)
-            no_book = self.executor.get_order_book(self._current_window.no_token_id)
+            yes_book = self.executor.get_order_book(
+                self._current_window.yes_token_id,
+                force_refresh=force_refresh,
+            )
+            no_book = self.executor.get_order_book(
+                self._current_window.no_token_id,
+                force_refresh=force_refresh,
+            )
             if yes_book and no_book:
                 p_yes = float(yes_book.best_ask)
                 p_no = float(no_book.best_ask)
                 # Filter out empty book signals (1.0)
                 if p_yes < 1.0 and p_no < 1.0:
+                    self._last_poly_price_source = "REST_FORCED" if force_refresh else "REST"
+                    self._last_poly_price_age_s = 0.0
                     return p_yes, p_no
 
         return None, None
 
-    def _get_poly_prices_decimal(self) -> tuple[Decimal | None, Decimal | None]:
+    def _get_poly_prices_decimal(
+        self,
+        force_refresh: bool = False,
+    ) -> tuple[Decimal | None, Decimal | None]:
         """Get Polymarket YES/NO prices as Decimals (for execution)."""
-        prices = self._get_poly_prices()
+        prices = self._get_poly_prices(force_refresh=force_refresh)
         if prices[0] is not None and prices[1] is not None:
             return Decimal(str(prices[0])), Decimal(str(prices[1]))
         return None, None
 
     def _get_price_source(self) -> str:
         """Determine what source we're getting Polymarket prices from."""
-        if not self._current_window:
-            return "NONE"
-
-        yes_id = InstrumentId.from_str(f"{self._current_window.yes_token_id}.POLY")
-        if yes_id in self._poly_books:
-            return "WSS"
-
-        if self.executor:
-            return "REST"
-
-        return "SYNTH"
+        return self._last_poly_price_source
 
     def _print_scoresheet(self, side, score, fv, edge, time_left, source):
         """Compact performance scoresheet."""
