@@ -1,8 +1,15 @@
 from decimal import Decimal
+from unittest.mock import MagicMock, PropertyMock, patch
 
 from nautilus_trader.model.objects import Price
+from nautilus_trader.trading.config import StrategyConfig
 
-from src.v3_strategy import _market_phase_label, _nearest_settlement_spot
+from src.strategy import SignalGenerationStrategy
+from src.v3_strategy import (
+    V3ProductionStrategy,
+    _market_phase_label,
+    _nearest_settlement_spot,
+)
 
 
 def _ns(seconds: float) -> int:
@@ -35,3 +42,20 @@ def test_market_phase_label_classifies_lifecycle():
     assert _market_phase_label(295, window_age_s=5) == "opening"
     assert _market_phase_label(120, window_age_s=90) == "active"
     assert _market_phase_label(25, window_age_s=275) == "expiry"
+
+
+def test_v3_on_stop_uses_ledger_aware_settlement_path():
+    strategy = V3ProductionStrategy(
+        config=StrategyConfig(strategy_id="V3-STOP-TEST"),
+        log_engine=MagicMock(),
+    )
+
+    with (
+        patch.object(strategy, "_on_settle_timer") as mock_settle,
+        patch.object(V3ProductionStrategy, "log", new_callable=PropertyMock),
+        patch.object(SignalGenerationStrategy, "on_stop") as mock_base_stop,
+    ):
+        strategy.on_stop()
+
+    mock_settle.assert_called_once_with(event=None, print_scoreboard=False)
+    mock_base_stop.assert_called_once_with(strategy)

@@ -28,6 +28,7 @@ from src.pricing import fair_value_yes, polymarket_fee, taker_adjusted_edge
 from src.paper_strategy import PaperTradingStrategy
 from src.log_engine import LogEngine, ModelState
 from src.shadow_trader import ShadowLedger, ShadowPrediction
+from src.strategy import SignalGenerationStrategy
 
 
 # ── Signal Processing Constants ──────────────────────────────────────
@@ -277,6 +278,12 @@ class V3ProductionStrategy(PaperTradingStrategy):
         
         self.le.technical("strategy_start", {"status": "running"})
         self.log.info("V3 Strategy: started with EMA-smoothed signals")
+
+    def on_stop(self) -> None:
+        """Settle final-window predictions through the V3 ledger path."""
+        self._on_settle_timer(event=None, print_scoreboard=False)
+        self.log.warning(self.paper.get_scoreboard(), color=LogColor.GREEN)
+        SignalGenerationStrategy.on_stop(self)
 
     def _on_heartbeat_timer(self, event) -> None:
         """Periodic heartbeat to keep dashboard alive."""
@@ -1188,7 +1195,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
 
     # ── Settlement Override ──────────────────────────────────────
 
-    def _on_settle_timer(self, event) -> None:
+    def _on_settle_timer(self, event, print_scoreboard: bool = True) -> None:
         """Override settlement to log outcomes."""
         if self.latest_spot is None:
             return
@@ -1288,7 +1295,9 @@ class V3ProductionStrategy(PaperTradingStrategy):
         self._refresh_market_window()
 
         self._settle_count += 1
-        if self._settle_count % 10 == 0 or settled or shadow_settled:
+        if print_scoreboard and (
+            self._settle_count % 10 == 0 or settled or shadow_settled
+        ):
             self.log.warning(self.paper.get_scoreboard(), color=LogColor.GREEN)
 
     # ── Helpers ──────────────────────────────────────────────────
