@@ -21,9 +21,11 @@ import os
 import signal
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
+from collections.abc import Awaitable, Callable
 
 # Load .env FIRST — before any src.* imports so POLYMARKET_SSL_VERIFY
 # is available when module-level code in those modules reads it.
@@ -240,6 +242,30 @@ def _write_run_manifest(manifest: dict) -> Path:
     return path
 
 
+async def _sleep_wall_clock_duration(
+    duration_s: int,
+    *,
+    now: Callable[[], float] = time.time,
+    sleep: Callable[[float], Awaitable[object]] = asyncio.sleep,
+    max_sleep_s: float = 30.0,
+) -> None:
+    """Wait for a wall-clock duration, capping overshoot after system sleep."""
+    deadline = now() + duration_s
+    while True:
+        remaining_s = deadline - now()
+        if remaining_s <= 0:
+            return
+        await sleep(min(max_sleep_s, remaining_s))
+
+
+async def _shutdown_step(name: str, awaitable, timeout_s: float) -> None:
+    """Run a shutdown awaitable with a bounded timeout."""
+    try:
+        await asyncio.wait_for(awaitable, timeout=timeout_s)
+    except TimeoutError:
+        print(f"  WARN: {name} timed out after {timeout_s:.0f}s")
+
+
 async def main(balance: float, duration: int, live_preflight: bool):
     from nautilus_trader.adapters.binance.factories import BinanceLiveDataClientFactory
     from nautilus_trader.live.node import TradingNode
@@ -397,7 +423,7 @@ async def main(balance: float, duration: int, live_preflight: bool):
 
         if duration > 0:
             print(f"\nRunning for {duration} seconds...")
-            await asyncio.sleep(duration)
+            await _sleep_wall_clock_duration(duration)
         else:
             print("\nRunning indefinitely. Press Ctrl+C to stop.")
             stop_event = asyncio.Event()
@@ -409,10 +435,10 @@ async def main(balance: float, duration: int, live_preflight: bool):
     except (KeyboardInterrupt, asyncio.CancelledError):
         print("\nStopping...")
     finally:
-        await poly_actor.shutdown()
+        await _shutdown_step("Polymarket WSS shutdown", poly_actor.shutdown(), 10.0)
 
         # Graceful shutdown of the trading node
-        await node.stop_async()
+        await _shutdown_step("Trading node stop", node.stop_async(), 30.0)
 
         # Stop the background runner task
         if node_task:

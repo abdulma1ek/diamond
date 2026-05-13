@@ -2,6 +2,9 @@ import asyncio
 import contextlib
 import json
 import logging
+from collections.abc import Coroutine
+from concurrent.futures import CancelledError as ConcurrentCancelledError
+from concurrent.futures import Future as ConcurrentFuture
 from typing import Any
 
 import websockets
@@ -31,7 +34,8 @@ class PolymarketWSSActor(Actor):
         self._books: dict[str, OrderBook] = {}
         self._running = False
         self._ws = None
-        self._connect_task: asyncio.Task | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._connect_task: asyncio.Task[None] | ConcurrentFuture[None] | None = None
         self._sub_queue: asyncio.Queue = asyncio.Queue()
 
     @staticmethod
@@ -48,16 +52,66 @@ class PolymarketWSSActor(Actor):
         self.log.info(f"Updating Polymarket WSS subscription: {asset_ids}")
         if self._running:
             if self._ws:
-                self._sub_queue.put_nowait(asset_ids)
+                self._queue_subscription(asset_ids)
             else:
                 self._reconnect()
 
     def on_start(self):
         """Start the WSS connection task."""
         self._running = True
+        with contextlib.suppress(RuntimeError):
+            self._loop = asyncio.get_running_loop()
         if self.asset_ids:
             self._reconnect()
         self.log.info(f"PolymarketWSSActor started for assets: {self.asset_ids}")
+
+    def _queue_subscription(self, asset_ids: list[str]) -> None:
+        """Queue a subscription update from either the event loop or a timer thread."""
+        loop = self._loop
+        if loop is None or loop.is_closed() or not loop.is_running():
+            self._sub_queue.put_nowait(asset_ids)
+            return
+
+        try:
+            running_loop = asyncio.get_running_loop()
+        except RuntimeError:
+            running_loop = None
+
+        if running_loop is loop:
+            self._sub_queue.put_nowait(asset_ids)
+        else:
+            loop.call_soon_threadsafe(self._sub_queue.put_nowait, asset_ids)
+
+    def _schedule_coro(
+        self,
+        coro: Coroutine[Any, Any, None],
+    ) -> asyncio.Task[None] | ConcurrentFuture[None] | None:
+        """Schedule a coroutine from the actor loop or a Nautilus callback thread."""
+        try:
+            running_loop = asyncio.get_running_loop()
+        except RuntimeError:
+            running_loop = None
+
+        loop = running_loop or self._loop
+        if loop is None or loop.is_closed() or not loop.is_running():
+            coro.close()
+            self.log.warning("Polymarket WSS reconnect skipped: no running event loop")
+            return None
+
+        if running_loop is loop:
+            return loop.create_task(coro)
+        return asyncio.run_coroutine_threadsafe(coro, loop)
+
+    def _clear_connect_task(self, future) -> None:
+        """Clear finished connection handles and consume unexpected exceptions."""
+        if self._connect_task is future:
+            self._connect_task = None
+        try:
+            exc = future.exception()
+        except (asyncio.CancelledError, ConcurrentCancelledError):
+            return
+        if exc is not None and self._running:
+            self.log.error(f"Polymarket WSS task failed: {exc}")
 
     def _reconnect(self):
         """Trigger a reconnection attempt via asyncio task."""
@@ -65,7 +119,10 @@ class PolymarketWSSActor(Actor):
             return
         if self._connect_task and not self._connect_task.done():
             return
-        self._connect_task = asyncio.create_task(self._connect_wss())
+        task = self._schedule_coro(self._connect_wss())
+        if task is not None:
+            task.add_done_callback(self._clear_connect_task)
+            self._connect_task = task
 
     async def shutdown(self):
         """Close the websocket task explicitly before the Nautilus loop stops."""
@@ -79,8 +136,12 @@ class PolymarketWSSActor(Actor):
         task = self._connect_task
         if task and not task.done():
             task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
+            if isinstance(task, asyncio.Task):
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+            else:
+                with contextlib.suppress(asyncio.CancelledError, ConcurrentCancelledError):
+                    await asyncio.wrap_future(task)
 
         self._connect_task = None
         self._ws = None
@@ -137,7 +198,7 @@ class PolymarketWSSActor(Actor):
                 self.log.error(f"Polymarket WSS Error: {message}")
             self._ws = None
             if self._running:
-                asyncio.create_task(self._delayed_reconnect())
+                self._schedule_coro(self._delayed_reconnect())
         finally:
             if self._connect_task is asyncio.current_task():
                 self._connect_task = None

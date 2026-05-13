@@ -2,7 +2,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from run_paper import _SinglePaperRunLock
+import pytest
+
+from run_paper import _SinglePaperRunLock, _sleep_wall_clock_duration
 
 
 def test_single_paper_run_lock_blocks_second_process(tmp_path: Path):
@@ -51,3 +53,21 @@ def test_single_paper_run_lock_can_be_reacquired_after_release(tmp_path: Path):
         assert "run-b" in lock_path.read_text()
     finally:
         second.release()
+
+
+@pytest.mark.asyncio
+async def test_sleep_wall_clock_duration_caps_overshoot_after_clock_jump():
+    times = iter([100.0, 110.0, 120.0, 260.0])
+    sleeps: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+
+    await _sleep_wall_clock_duration(
+        120,
+        now=lambda: next(times),
+        sleep=fake_sleep,
+        max_sleep_s=30,
+    )
+
+    assert sleeps == [30, 30]

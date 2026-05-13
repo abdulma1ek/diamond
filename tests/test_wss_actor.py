@@ -77,3 +77,34 @@ async def test_wss_actor_dynamic_subscription():
     assert sent_msg["assets_ids"] == ["asset2"]
 
     listen_task.cancel()
+
+
+@pytest.mark.asyncio
+async def test_wss_actor_dynamic_subscription_from_callback_thread():
+    actor = PolymarketWSSActor(asset_ids=["asset1"])
+    actor._ws = AsyncMock()
+    actor._running = True
+    actor._loop = asyncio.get_running_loop()
+
+    await asyncio.to_thread(actor.set_assets, ["asset2"])
+
+    asset_ids = await asyncio.wait_for(actor._sub_queue.get(), timeout=1.0)
+    assert asset_ids == ["asset2"]
+
+
+@pytest.mark.asyncio
+async def test_wss_actor_reconnect_from_callback_thread_uses_actor_loop():
+    actor = PolymarketWSSActor(asset_ids=["asset1"])
+    actor._running = True
+    actor._loop = asyncio.get_running_loop()
+    called = asyncio.Event()
+
+    async def fake_connect():
+        called.set()
+
+    actor._connect_wss = fake_connect
+
+    await asyncio.to_thread(actor.set_assets, ["asset2"])
+    await asyncio.wait_for(called.wait(), timeout=1.0)
+
+    assert actor.asset_ids == ["asset2"]
