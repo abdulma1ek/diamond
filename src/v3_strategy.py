@@ -289,6 +289,10 @@ class V3ProductionStrategy(PaperTradingStrategy):
         self._on_settle_timer(event=None, print_scoreboard=False)
         self.log.warning(self.paper.get_scoreboard(), color=LogColor.GREEN)
         SignalGenerationStrategy.on_stop(self)
+        self._state.engine_status = "STOPPED"
+        self._sync_paper_state()
+        self.le.update_state(self._state, force=True)
+        self.le.technical("strategy_stop", {"status": "stopped"})
 
     def _on_heartbeat_timer(self, event) -> None:
         """Periodic heartbeat to keep dashboard alive."""

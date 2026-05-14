@@ -48,9 +48,10 @@ def test_market_phase_label_classifies_lifecycle():
 
 def test_v3_up_down_strike_uses_open_spot_when_market_resolves_after_boundary():
     actor = MagicMock()
+    log_engine = MagicMock()
     strategy = V3ProductionStrategy(
         config=StrategyConfig(strategy_id="V3-OPEN-STRIKE-TEST"),
-        log_engine=MagicMock(),
+        log_engine=log_engine,
         polymarket_actor=actor,
     )
     window = MarketWindow(
@@ -77,15 +78,16 @@ def test_v3_up_down_strike_uses_open_spot_when_market_resolves_after_boundary():
 
     assert strategy.K == Price.from_str("80001.20")
     actor.set_assets.assert_called_with(["YES_TOKEN", "NO_TOKEN"])
-    assert strategy.le.technical.call_args_list[-1].args[0] == "strike_initialized"
-    assert strategy.le.technical.call_args_list[-1].args[1]["source"] == "open_spot"
+    assert log_engine.technical.call_args_list[-1].args[0] == "strike_initialized"
+    assert log_engine.technical.call_args_list[-1].args[1]["source"] == "open_spot"
 
 
 def test_v3_up_down_strike_requires_open_spot_but_still_syncs_assets():
     actor = MagicMock()
+    log_engine = MagicMock()
     strategy = V3ProductionStrategy(
         config=StrategyConfig(strategy_id="V3-OPEN-STRIKE-SKIP-TEST"),
-        log_engine=MagicMock(),
+        log_engine=log_engine,
         polymarket_actor=actor,
     )
     window = MarketWindow(
@@ -112,17 +114,18 @@ def test_v3_up_down_strike_requires_open_spot_but_still_syncs_assets():
 
     assert strategy.K is None
     actor.set_assets.assert_called_with(["YES_TOKEN", "NO_TOKEN"])
-    assert strategy.le.technical.call_args_list[-1].args[0] == "strike_init_skipped"
+    assert log_engine.technical.call_args_list[-1].args[0] == "strike_init_skipped"
     assert (
-        strategy.le.technical.call_args_list[-1].args[1]["reason"]
+        log_engine.technical.call_args_list[-1].args[1]["reason"]
         == "open_spot_unavailable"
     )
 
 
 def test_v3_on_stop_uses_ledger_aware_settlement_path():
+    log_engine = MagicMock()
     strategy = V3ProductionStrategy(
         config=StrategyConfig(strategy_id="V3-STOP-TEST"),
-        log_engine=MagicMock(),
+        log_engine=log_engine,
     )
 
     with (
@@ -134,6 +137,9 @@ def test_v3_on_stop_uses_ledger_aware_settlement_path():
 
     mock_settle.assert_called_once_with(event=None, print_scoreboard=False)
     mock_base_stop.assert_called_once_with(strategy)
+    assert strategy._state.engine_status == "STOPPED"
+    log_engine.update_state.assert_called_with(strategy._state, force=True)
+    log_engine.technical.assert_any_call("strategy_stop", {"status": "stopped"})
 
 
 def test_v3_rest_price_issue_prioritizes_actionable_api_status():

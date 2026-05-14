@@ -24,8 +24,8 @@ import sys
 import time
 from datetime import datetime, timezone
 from decimal import Decimal
-from pathlib import Path
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 # Load .env FIRST — before any src.* imports so POLYMARKET_SSL_VERIFY
 # is available when module-level code in those modules reads it.
@@ -258,12 +258,29 @@ async def _sleep_wall_clock_duration(
         await sleep(min(max_sleep_s, remaining_s))
 
 
-async def _shutdown_step(name: str, awaitable, timeout_s: float) -> None:
+async def _shutdown_step(
+    name: str,
+    awaitable,
+    timeout_s: float,
+    *,
+    now: Callable[[], float] = time.time,
+) -> bool:
     """Run a shutdown awaitable with a bounded timeout."""
+    started_at = now()
     try:
         await asyncio.wait_for(awaitable, timeout=timeout_s)
-    except TimeoutError:
+    except asyncio.TimeoutError:
         print(f"  WARN: {name} timed out after {timeout_s:.0f}s")
+        return False
+
+    elapsed_s = now() - started_at
+    if elapsed_s > timeout_s:
+        print(
+            f"  WARN: {name} exceeded wall-clock timeout "
+            f"({elapsed_s:.1f}s > {timeout_s:.0f}s)"
+        )
+        return False
+    return True
 
 
 async def main(balance: float, duration: int, live_preflight: bool):

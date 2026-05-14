@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from run_paper import _SinglePaperRunLock, _sleep_wall_clock_duration
+from run_paper import _SinglePaperRunLock, _shutdown_step, _sleep_wall_clock_duration
 
 
 def test_single_paper_run_lock_blocks_second_process(tmp_path: Path):
@@ -71,3 +71,21 @@ async def test_sleep_wall_clock_duration_caps_overshoot_after_clock_jump():
     )
 
     assert sleeps == [30, 30]
+
+
+@pytest.mark.asyncio
+async def test_shutdown_step_warns_on_wall_clock_overrun(capsys):
+    times = iter([100.0, 145.0])
+
+    async def done() -> None:
+        return None
+
+    completed_cleanly = await _shutdown_step(
+        "Trading node stop",
+        done(),
+        30.0,
+        now=lambda: next(times),
+    )
+
+    assert completed_cleanly is False
+    assert "Trading node stop exceeded wall-clock timeout" in capsys.readouterr().out
