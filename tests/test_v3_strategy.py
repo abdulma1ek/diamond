@@ -142,6 +142,37 @@ def test_v3_on_stop_uses_ledger_aware_settlement_path():
     log_engine.technical.assert_any_call("strategy_stop", {"status": "stopped"})
 
 
+def test_v3_skips_trade_when_market_settles_after_finite_run_deadline():
+    log_engine = MagicMock()
+    strategy = V3ProductionStrategy(
+        config=StrategyConfig(strategy_id="V3-FINITE-DEADLINE-TEST"),
+        log_engine=log_engine,
+    )
+    strategy._current_window = MarketWindow(
+        slug="btc-updown-5m-1000",
+        question="Bitcoin Up or Down",
+        strike=80000.0,
+        yes_token_id="YES_TOKEN",
+        no_token_id="NO_TOKEN",
+        start_ts=1_000,
+        end_ts=1_300,
+        active=True,
+        closed=False,
+        condition_id="COND",
+    )
+    strategy.K = Price.from_str("80000.00")
+    strategy.finite_run_deadline_ts = 1_200.0
+
+    strategy._price_and_log("NO", Decimal("-0.25"))
+
+    assert strategy.trades_skipped == 1
+    log_engine.thinking.assert_called_once()
+    decision = log_engine.thinking.call_args.args[1]
+    assert decision["action"] == "SKIP"
+    assert "settles after finite paper run deadline" in decision["reason"]
+    assert strategy.paper.predictions == []
+
+
 def test_v3_rest_price_issue_prioritizes_actionable_api_status():
     strategy = V3ProductionStrategy(
         config=StrategyConfig(strategy_id="V3-DIAG-TEST"),

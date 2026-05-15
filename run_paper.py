@@ -436,6 +436,8 @@ async def main(balance: float, duration: int, live_preflight: bool):
     try:
         # run_async blocks forever (awaits engine queue tasks),
         # so launch it as a background task and control duration ourselves.
+        if duration > 0:
+            strategy.finite_run_deadline_ts = time.time() + duration
         node_task = asyncio.create_task(node.run_async())
 
         if duration > 0:

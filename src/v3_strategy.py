@@ -206,6 +206,7 @@ class V3ProductionStrategy(PaperTradingStrategy):
         self._late_strike_window_ts: int = 0
         self._last_settlement_delay_log_ns: int = 0
         self._last_shadow_settlement_delay_log_ns: int = 0
+        self.finite_run_deadline_ts: float | None = None
 
         # ── Model State (written to state.json for dashboard) ────
         self._state = ModelState()
@@ -678,6 +679,28 @@ class V3ProductionStrategy(PaperTradingStrategy):
                 },
             )
             self.log.info("SKIP | Strike unavailable for current market window")
+            return
+
+        if (
+            self.finite_run_deadline_ts is not None
+            and self._current_window.end_ts > self.finite_run_deadline_ts
+        ):
+            self.trades_skipped += 1
+            self.le.thinking(
+                "decision",
+                {
+                    "action": "SKIP",
+                    "reason": (
+                        "Market settles after finite paper run deadline; "
+                        "skipping to avoid unresolved final PnL"
+                    ),
+                    "direction": direction,
+                    "score": float(signal_score),
+                    "market_end_ts": self._current_window.end_ts,
+                    "run_deadline_ts": self.finite_run_deadline_ts,
+                },
+            )
+            self.log.info("SKIP | Market settles after finite paper run deadline")
             return
 
         # Oracle-Lag Protection Check
