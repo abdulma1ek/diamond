@@ -126,6 +126,120 @@ def test_render_markdown_includes_core_sections(tmp_path):
     assert "## Settlement And Strike" in report
 
 
+def test_summarize_run_prefers_manifest_artifacts_over_shared_logs(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    runs = logs / "runs"
+    runs.mkdir()
+
+    artifact_trades = runs / "paper_old_trades.jsonl"
+    artifact_state = runs / "paper_old_state.json"
+    artifact_thinking = runs / "paper_old_thinking.jsonl"
+    artifact_technical = runs / "paper_old_technical.jsonl"
+    manifest_path = runs / "paper_old_manifest.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "run_id": "paper_old",
+                "artifact_files": {
+                    "trades": str(artifact_trades),
+                    "state": str(artifact_state),
+                    "thinking": str(artifact_thinking),
+                    "technical": str(artifact_technical),
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    _write_jsonl(
+        artifact_trades,
+        [
+            {"event": "open", "direction": "NO", "entry_price": 0.50, "edge": 0.25},
+            {"event": "settle", "correct": True, "pnl": 0.10},
+        ],
+    )
+    artifact_state.write_text(
+        json.dumps({"engine_status": "STOPPED", "equity": 10.1}),
+        encoding="utf-8",
+    )
+    _write_jsonl(artifact_thinking, [])
+    _write_jsonl(artifact_technical, [])
+
+    _write_jsonl(
+        logs / "trades.jsonl",
+        [
+            {"event": "open", "direction": "NO", "entry_price": 0.50, "edge": 0.05},
+            {"event": "settle", "correct": False, "pnl": -0.10},
+        ],
+    )
+    (logs / "state.json").write_text(
+        json.dumps({"engine_status": "RUNNING", "equity": 9.9}),
+        encoding="utf-8",
+    )
+    _write_jsonl(logs / "thinking.jsonl", [])
+    _write_jsonl(logs / "technical.jsonl", [])
+
+    summary = summarize_run(logs, manifest_path=manifest_path)
+
+    assert summary["paper"]["wins"] == 1
+    assert summary["paper"]["losses"] == 0
+    assert summary["final_state"]["engine_status"] == "STOPPED"
+
+
+def test_run_log_manifest_path_selects_matching_artifacts(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    runs = logs / "runs"
+    runs.mkdir()
+
+    old_trades = runs / "paper_old_trades.jsonl"
+    old_state = runs / "paper_old_state.json"
+    old_thinking = runs / "paper_old_thinking.jsonl"
+    old_technical = runs / "paper_old_technical.jsonl"
+    manifest_path = runs / "paper_old_manifest.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "run_id": "paper_old",
+                "artifact_files": {
+                    "trades": str(old_trades),
+                    "state": str(old_state),
+                    "thinking": str(old_thinking),
+                    "technical": str(old_technical),
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    _write_jsonl(
+        old_trades,
+        [
+            {"event": "open", "direction": "NO", "entry_price": 0.50, "edge": 0.25},
+            {"event": "settle", "correct": True, "pnl": 0.10},
+        ],
+    )
+    old_state.write_text(json.dumps({"engine_status": "STOPPED"}), encoding="utf-8")
+    _write_jsonl(old_thinking, [])
+    _write_jsonl(old_technical, [])
+
+    (runs / "paper_new_manifest.json").write_text(
+        json.dumps({"run_id": "paper_new"}),
+        encoding="utf-8",
+    )
+    _write_jsonl(logs / "trades.jsonl", [])
+    (logs / "state.json").write_text("{}", encoding="utf-8")
+    _write_jsonl(logs / "thinking.jsonl", [])
+    _write_jsonl(logs / "technical.jsonl", [])
+
+    run_log = runs / "paper_old.log"
+    run_log.write_text(f"  Run manifest:      {manifest_path}\n", encoding="utf-8")
+
+    summary = summarize_run(logs, run_log_path=run_log)
+
+    assert summary["manifest"]["run_id"] == "paper_old"
+    assert summary["paper"]["wins"] == 1
+
+
 def test_main_can_write_report_output(tmp_path, capsys):
     logs = tmp_path / "logs"
     logs.mkdir()

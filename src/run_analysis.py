@@ -47,11 +47,17 @@ def summarize_run(
     run_log_path: Path | None = None,
 ) -> dict[str, Any]:
     """Build a serializable summary from the current paper-run logs."""
-    trades = _read_jsonl(logs_dir / "trades.jsonl")
-    thinking = _read_jsonl(logs_dir / "thinking.jsonl")
-    technical = _read_jsonl(logs_dir / "technical.jsonl")
-    state = _read_json(logs_dir / "state.json")
-    manifest = _read_json(manifest_path) if manifest_path else _latest_manifest(logs_dir)
+    resolved_manifest_path = manifest_path or _manifest_path_from_run_log(run_log_path, logs_dir)
+    manifest = (
+        _read_json(resolved_manifest_path)
+        if resolved_manifest_path
+        else _latest_manifest(logs_dir)
+    )
+    artifacts = _artifact_paths(logs_dir, manifest)
+    trades = _read_jsonl(artifacts.get("trades", logs_dir / "trades.jsonl"))
+    thinking = _read_jsonl(artifacts.get("thinking", logs_dir / "thinking.jsonl"))
+    technical = _read_jsonl(artifacts.get("technical", logs_dir / "technical.jsonl"))
+    state = _read_json(artifacts.get("state", logs_dir / "state.json"))
 
     pairs = _paired_open_settles(trades)
     paper_opens = [event for event in trades if event.get("event") == "open"]
@@ -91,6 +97,7 @@ def summarize_run(
         "settlement": _settlement_summary(technical),
         "strike_initialization": _strike_summary(technical),
         "feed_health": _feed_health_summary(run_log_path),
+        "artifact_files": manifest.get("artifact_files", {}),
     }
     return _json_ready(summary)
 
@@ -224,11 +231,56 @@ def _read_json(path: Path | None) -> dict[str, Any]:
 
 
 def _latest_manifest(logs_dir: Path) -> dict[str, Any]:
+    manifest_path = _latest_manifest_path(logs_dir)
+    return _read_json(manifest_path) if manifest_path else {}
+
+
+def _latest_manifest_path(logs_dir: Path) -> Path | None:
     runs_dir = logs_dir / "runs"
     if not runs_dir.exists():
-        return {}
+        return None
     manifests = sorted(runs_dir.glob("paper_*_manifest.json"), key=lambda p: p.stat().st_mtime)
-    return _read_json(manifests[-1]) if manifests else {}
+    return manifests[-1] if manifests else None
+
+
+def _manifest_path_from_run_log(run_log_path: Path | None, logs_dir: Path) -> Path | None:
+    if run_log_path is None or not run_log_path.exists():
+        return None
+
+    manifest_pattern = re.compile(r"Run manifest:\s+(\S+)")
+    for line in run_log_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        match = manifest_pattern.search(line)
+        if not match:
+            continue
+        return _resolve_logged_path(match.group(1), logs_dir)
+    return None
+
+
+def _artifact_paths(logs_dir: Path, manifest: dict[str, Any]) -> dict[str, Path]:
+    artifact_files = manifest.get("artifact_files", {})
+    if not isinstance(artifact_files, dict):
+        return {}
+    paths: dict[str, Path] = {}
+    for name, raw_path in artifact_files.items():
+        if isinstance(raw_path, str):
+            paths[name] = _resolve_logged_path(raw_path, logs_dir)
+    return paths
+
+
+def _resolve_logged_path(raw_path: str, logs_dir: Path) -> Path:
+    path = Path(raw_path)
+    if path.is_absolute():
+        return path
+
+    candidates = [
+        path,
+        logs_dir / path,
+        logs_dir.parent / path,
+    ]
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return logs_dir.parent / path
 
 
 def _session_summary(technical: Iterable[dict[str, Any]]) -> dict[str, Any]:

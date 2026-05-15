@@ -19,6 +19,7 @@ import fcntl
 import json
 import os
 import signal
+import shutil
 import subprocess
 import sys
 import time
@@ -249,6 +250,35 @@ def _write_run_manifest(manifest: dict) -> Path:
     path = runs_dir / f"{manifest['run_id']}_manifest.json"
     path.write_text(json.dumps(manifest, indent=2, sort_keys=True))
     return path
+
+
+def _update_run_manifest(path: Path, updates: dict) -> dict:
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        manifest = {}
+    manifest.update(updates)
+    path.write_text(json.dumps(manifest, indent=2, sort_keys=True))
+    return manifest
+
+
+def _archive_run_artifacts(run_id: str) -> dict[str, str]:
+    runs_dir = Path("logs") / "runs"
+    runs_dir.mkdir(parents=True, exist_ok=True)
+    sources = {
+        "thinking": Path("logs") / "thinking.jsonl",
+        "technical": Path("logs") / "technical.jsonl",
+        "trades": Path("logs") / "trades.jsonl",
+        "state": Path("logs") / "state.json",
+    }
+    artifacts: dict[str, str] = {}
+    for name, source in sources.items():
+        if not source.exists():
+            continue
+        target = runs_dir / f"{run_id}_{name}{source.suffix}"
+        shutil.copy2(source, target)
+        artifacts[name] = str(target)
+    return artifacts
 
 
 async def _sleep_wall_clock_duration(
@@ -508,6 +538,16 @@ async def main(balance: float, duration: int, live_preflight: bool):
                     f"${pred.pnl:+7.2f}"
                 )
         print()
+        artifact_files = _archive_run_artifacts(run_id)
+        _update_run_manifest(
+            manifest_path,
+            {
+                "completed_at_utc": datetime.now(timezone.utc).isoformat(),
+                "final_status": strategy._state.engine_status,
+                "artifact_files": artifact_files,
+            },
+        )
+        print(f"  Run artifacts:     {Path('logs') / 'runs' / run_id}_*.jsonl/json")
         paper_run_lock.release()
 
 

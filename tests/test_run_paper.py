@@ -4,7 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from run_paper import _SinglePaperRunLock, _shutdown_step, _sleep_wall_clock_duration
+from run_paper import (
+    _SinglePaperRunLock,
+    _archive_run_artifacts,
+    _shutdown_step,
+    _sleep_wall_clock_duration,
+    _update_run_manifest,
+)
 
 
 def test_single_paper_run_lock_blocks_second_process(tmp_path: Path):
@@ -89,3 +95,29 @@ async def test_shutdown_step_warns_on_wall_clock_overrun(capsys):
 
     assert completed_cleanly is False
     assert "Trading node stop exceeded wall-clock timeout" in capsys.readouterr().out
+
+
+def test_archive_run_artifacts_and_update_manifest(tmp_path: Path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "trades.jsonl").write_text('{"event":"open"}\n', encoding="utf-8")
+    (logs / "technical.jsonl").write_text('{"event":"session_start"}\n', encoding="utf-8")
+    (logs / "thinking.jsonl").write_text('{"phase":"decision"}\n', encoding="utf-8")
+    (logs / "state.json").write_text('{"engine_status":"STOPPED"}\n', encoding="utf-8")
+
+    artifacts = _archive_run_artifacts("paper_test")
+
+    assert set(artifacts) == {"thinking", "technical", "trades", "state"}
+    assert Path(artifacts["trades"]).read_text(encoding="utf-8") == '{"event":"open"}\n'
+
+    manifest_path = logs / "runs" / "paper_test_manifest.json"
+    manifest_path.write_text('{"run_id":"paper_test"}', encoding="utf-8")
+
+    manifest = _update_run_manifest(
+        manifest_path,
+        {"final_status": "STOPPED", "artifact_files": artifacts},
+    )
+
+    assert manifest["final_status"] == "STOPPED"
+    assert "artifact_files" in manifest_path.read_text(encoding="utf-8")
