@@ -11,6 +11,7 @@ Key improvements over V2:
 """
 
 from collections import deque
+from dataclasses import dataclass
 from decimal import Decimal
 from math import log, sqrt
 from typing import Deque
@@ -83,6 +84,9 @@ POLY_PRICE_STALENESS_NS = 3_000_000_000
 # Settlement should use a BTC tick close to the market close, not an arbitrary
 # later spot if the feed was stale during expiry.
 SETTLEMENT_MAX_CLOSE_PRICE_AGE_S = 2.0
+SETTLEMENT_FALLBACK_MAX_CLOSE_PRICE_AGE_S = 10.0
+SETTLEMENT_FALLBACK_MIN_STRIKE_DISTANCE = Decimal("0.001")
+SETTLEMENT_FALLBACK_MIN_STRIKE_DISTANCE_USD = Decimal("50")
 SETTLEMENT_DELAY_LOG_INTERVAL_NS = 30_000_000_000
 
 # If an Up/Down market does not publish an explicit strike, only infer it from
@@ -116,15 +120,47 @@ def _nearest_settlement_spot(
     max_age_s: float = SETTLEMENT_MAX_CLOSE_PRICE_AGE_S,
 ) -> tuple[Decimal | None, float | None]:
     """Return the nearest BTC spot to a market close timestamp."""
-    if not spots:
+    candidate = _nearest_settlement_candidate(spots, target_ts_s)
+    if candidate is None:
         return None, None
+    if candidate.age_s > max_age_s:
+        return None, candidate.age_s
+    return candidate.price, candidate.age_s
+
+
+@dataclass(frozen=True)
+class SettlementCandidate:
+    """Nearest captured BTC tick for a market close timestamp."""
+
+    price: Decimal
+    age_s: float
+    ts_event_ns: int
+
+
+def _nearest_settlement_candidate(
+    spots: list[tuple[int, Price]],
+    target_ts_s: float,
+) -> SettlementCandidate | None:
+    """Return the nearest captured BTC tick, including stale candidates."""
+    if not spots:
+        return None
 
     target_ns = int(target_ts_s * 1_000_000_000)
     best_ts, best_price = min(spots, key=lambda item: abs(item[0] - target_ns))
     age_s = abs(best_ts - target_ns) / 1_000_000_000
-    if age_s > max_age_s:
-        return None, age_s
-    return Decimal(str(best_price)), age_s
+    return SettlementCandidate(
+        price=Decimal(str(best_price)),
+        age_s=age_s,
+        ts_event_ns=best_ts,
+    )
+
+
+def _settlement_fallback_min_distance(settlement_price: Decimal) -> Decimal:
+    """Minimum strike distance needed to use a slightly stale close tick."""
+    return max(
+        SETTLEMENT_FALLBACK_MIN_STRIKE_DISTANCE_USD,
+        settlement_price.copy_abs() * SETTLEMENT_FALLBACK_MIN_STRIKE_DISTANCE,
+    )
 
 
 class V3ProductionStrategy(PaperTradingStrategy):
@@ -1297,18 +1333,32 @@ class V3ProductionStrategy(PaperTradingStrategy):
             return
 
         settled = []
+        settlement_meta = {}
         for pred in self.paper.due_predictions():
-            settlement_btc, close_age_s = self._settlement_btc_for_prediction(pred)
+            settlement_btc, close_age_s, settlement_source = (
+                self._settlement_btc_for_prediction(pred)
+            )
             if settlement_btc is None:
                 self._log_settlement_delay(pred, close_age_s)
                 continue
 
+            if settlement_source == "safe_stale_close_tick":
+                self._log_settlement_fallback(pred, settlement_btc, close_age_s)
+
             settled_pred = self.paper.settle_prediction(pred, settlement_btc)
             if settled_pred is not None:
                 settled.append(settled_pred)
+                settlement_meta[id(settled_pred)] = (
+                    settlement_source,
+                    close_age_s,
+                )
 
         for pred in settled:
             settlement_price = pred.settlement_price or pred.btc_entry
+            settlement_source, close_age_s = settlement_meta.get(
+                id(pred),
+                ("close_tick", None),
+            )
             self._record_settlement_risk(pred.correct)
             self.le.trade(
                 {
@@ -1320,6 +1370,8 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     "settlement_price": float(settlement_price),
                     "entry_price": float(pred.entry_price),
                     "pnl": float(pred.pnl),
+                    "settlement_source": settlement_source,
+                    "close_age_s": close_age_s,
                     "balance_after": float(self.paper.balance),
                     "equity_after": float(self.paper.equity),
                 }
@@ -1335,6 +1387,8 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     "btc_move": float(pred.btc_exit - settlement_price),
                     "btc_entry_move": float(pred.btc_exit - pred.btc_entry),
                     "settlement_price": float(settlement_price),
+                    "settlement_source": settlement_source,
+                    "close_age_s": close_age_s,
                     "entry_price": float(pred.entry_price),
                     "pnl": float(pred.pnl),
                     "new_balance": float(self.paper.balance),
@@ -1347,19 +1401,40 @@ class V3ProductionStrategy(PaperTradingStrategy):
             )
 
         shadow_settled: list[ShadowPrediction] = []
+        shadow_settlement_meta = {}
         for pred in self.shadow.due_predictions():
-            settlement_btc, close_age_s = self._settlement_btc_for_prediction(pred)
+            settlement_btc, close_age_s, settlement_source = (
+                self._settlement_btc_for_prediction(pred)
+            )
             if settlement_btc is None:
                 self._log_shadow_settlement_delay(pred, close_age_s)
                 continue
 
+            if settlement_source == "safe_stale_close_tick":
+                self._log_shadow_settlement_fallback(pred, settlement_btc, close_age_s)
+
             settled_pred = self.shadow.settle_prediction(pred, settlement_btc)
             if settled_pred is not None:
                 shadow_settled.append(settled_pred)
+                shadow_settlement_meta[id(settled_pred)] = (
+                    settlement_source,
+                    close_age_s,
+                )
 
         for pred in shadow_settled:
             settlement_price = pred.settlement_price or pred.btc_entry
-            self.le.trade(self._shadow_trade_event("shadow_settle", pred))
+            settlement_source, close_age_s = shadow_settlement_meta.get(
+                id(pred),
+                ("close_tick", None),
+            )
+            self.le.trade(
+                self._shadow_trade_event(
+                    "shadow_settle",
+                    pred,
+                    settlement_source=settlement_source,
+                    close_age_s=close_age_s,
+                )
+            )
             self.le.thinking(
                 "shadow_settlement",
                 {
@@ -1371,6 +1446,8 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     "btc_move": float(pred.btc_exit - settlement_price),
                     "btc_entry_move": float(pred.btc_exit - pred.btc_entry),
                     "settlement_price": float(settlement_price),
+                    "settlement_source": settlement_source,
+                    "close_age_s": close_age_s,
                     "entry_price": float(pred.entry_price),
                     "edge": float(pred.edge),
                     "pnl": float(pred.pnl),
@@ -1398,12 +1475,51 @@ class V3ProductionStrategy(PaperTradingStrategy):
 
     # ── Helpers ──────────────────────────────────────────────────
 
-    def _settlement_btc_for_prediction(self, pred) -> tuple[Decimal | None, float | None]:
+    def _settlement_btc_for_prediction(
+        self,
+        pred,
+    ) -> tuple[Decimal | None, float | None, str | None]:
         """Return a BTC close price for a paper prediction if the feed is fresh enough."""
-        close_ts = pred.settle_ts if pred.settle_ts is not None else pred.timestamp + 300
-        return _nearest_settlement_spot(list(self._settlement_spots), close_ts)
+        close_ts = (
+            pred.settle_ts if pred.settle_ts is not None else pred.timestamp + 300
+        )
+        spots = list(self._settlement_spots)
+        settlement_btc, close_age_s = _nearest_settlement_spot(spots, close_ts)
+        if settlement_btc is not None:
+            return settlement_btc, close_age_s, "close_tick"
 
-    def _shadow_trade_event(self, event: str, pred: ShadowPrediction) -> dict:
+        candidate = _nearest_settlement_candidate(spots, close_ts)
+        if candidate is not None and self._safe_stale_settlement_candidate(
+            pred,
+            candidate,
+        ):
+            return candidate.price, candidate.age_s, "safe_stale_close_tick"
+
+        return None, close_age_s, None
+
+    def _safe_stale_settlement_candidate(
+        self,
+        pred,
+        candidate: SettlementCandidate | None,
+    ) -> bool:
+        """Allow a slightly stale close tick only when the outcome is decisive."""
+        if candidate is None:
+            return False
+        if candidate.age_s > SETTLEMENT_FALLBACK_MAX_CLOSE_PRICE_AGE_S:
+            return False
+
+        settlement_price = pred.settlement_price or pred.btc_entry
+        min_distance = _settlement_fallback_min_distance(settlement_price)
+        return (candidate.price - settlement_price).copy_abs() >= min_distance
+
+    def _shadow_trade_event(
+        self,
+        event: str,
+        pred: ShadowPrediction,
+        *,
+        settlement_source: str | None = None,
+        close_age_s: float | None = None,
+    ) -> dict:
         """Format a shadow prediction as a trade-ledger event."""
         settlement_price = pred.settlement_price or pred.btc_entry
         data = {
@@ -1432,16 +1548,25 @@ class V3ProductionStrategy(PaperTradingStrategy):
                     "shadow_total_pnl": float(self.shadow.total_pnl),
                 }
             )
+            if settlement_source is not None:
+                data["settlement_source"] = settlement_source
+            if close_age_s is not None:
+                data["close_age_s"] = close_age_s
         return data
 
     def _log_settlement_delay(self, pred, close_age_s: float | None) -> None:
         """Throttle logs when a prediction cannot be settled from a fresh close tick."""
         now_ns = self.clock.timestamp_ns()
-        if now_ns - self._last_settlement_delay_log_ns < SETTLEMENT_DELAY_LOG_INTERVAL_NS:
+        if (
+            now_ns - self._last_settlement_delay_log_ns
+            < SETTLEMENT_DELAY_LOG_INTERVAL_NS
+        ):
             return
         self._last_settlement_delay_log_ns = now_ns
 
-        close_ts = pred.settle_ts if pred.settle_ts is not None else pred.timestamp + 300
+        close_ts = (
+            pred.settle_ts if pred.settle_ts is not None else pred.timestamp + 300
+        )
         self.log.warning(
             "SETTLEMENT DELAYED | BTC close tick unavailable or stale "
             f"for #{self.paper.predictions.index(pred) + 1}; "
@@ -1459,6 +1584,32 @@ class V3ProductionStrategy(PaperTradingStrategy):
             },
         )
 
+    def _log_settlement_fallback(
+        self,
+        pred,
+        settlement_btc: Decimal,
+        close_age_s: float | None,
+    ) -> None:
+        """Log a decisive settlement that used a slightly stale close tick."""
+        settlement_price = pred.settlement_price or pred.btc_entry
+        distance = (settlement_btc - settlement_price).copy_abs()
+        min_distance = _settlement_fallback_min_distance(settlement_price)
+        self.le.technical(
+            "settlement_fallback",
+            {
+                "reason": "safe_stale_close_tick",
+                "prediction_index": self.paper.predictions.index(pred) + 1,
+                "direction": pred.direction,
+                "close_age_s": close_age_s,
+                "max_close_age_s": SETTLEMENT_MAX_CLOSE_PRICE_AGE_S,
+                "fallback_max_close_age_s": SETTLEMENT_FALLBACK_MAX_CLOSE_PRICE_AGE_S,
+                "settlement_price": float(settlement_price),
+                "settlement_btc": float(settlement_btc),
+                "distance_from_strike": float(distance),
+                "min_distance_from_strike": float(min_distance),
+            },
+        )
+
     def _log_shadow_settlement_delay(
         self,
         pred: ShadowPrediction,
@@ -1473,7 +1624,9 @@ class V3ProductionStrategy(PaperTradingStrategy):
             return
         self._last_shadow_settlement_delay_log_ns = now_ns
 
-        close_ts = pred.settle_ts if pred.settle_ts is not None else pred.timestamp + 300
+        close_ts = (
+            pred.settle_ts if pred.settle_ts is not None else pred.timestamp + 300
+        )
         self.le.technical(
             "shadow_settlement_delayed",
             {
@@ -1484,6 +1637,33 @@ class V3ProductionStrategy(PaperTradingStrategy):
                 "close_ts": close_ts,
                 "close_age_s": close_age_s,
                 "max_close_age_s": SETTLEMENT_MAX_CLOSE_PRICE_AGE_S,
+            },
+        )
+
+    def _log_shadow_settlement_fallback(
+        self,
+        pred: ShadowPrediction,
+        settlement_btc: Decimal,
+        close_age_s: float | None,
+    ) -> None:
+        """Log a decisive shadow settlement that used a slightly stale close tick."""
+        settlement_price = pred.settlement_price or pred.btc_entry
+        distance = (settlement_btc - settlement_price).copy_abs()
+        min_distance = _settlement_fallback_min_distance(settlement_price)
+        self.le.technical(
+            "shadow_settlement_fallback",
+            {
+                "reason": "safe_stale_close_tick",
+                "prediction_index": self.shadow.predictions.index(pred) + 1,
+                "lane": "YES_QUARANTINE",
+                "direction": pred.direction,
+                "close_age_s": close_age_s,
+                "max_close_age_s": SETTLEMENT_MAX_CLOSE_PRICE_AGE_S,
+                "fallback_max_close_age_s": SETTLEMENT_FALLBACK_MAX_CLOSE_PRICE_AGE_S,
+                "settlement_price": float(settlement_price),
+                "settlement_btc": float(settlement_btc),
+                "distance_from_strike": float(distance),
+                "min_distance_from_strike": float(min_distance),
             },
         )
 

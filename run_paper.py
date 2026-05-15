@@ -230,6 +230,15 @@ def _guardrail_snapshot(v3_module) -> dict:
         "loss_streak_pause_s": v3_module.LOSS_STREAK_PAUSE_S,
         "price_staleness_s": v3_module.POLY_PRICE_STALENESS_NS / 1_000_000_000,
         "settlement_max_close_price_age_s": v3_module.SETTLEMENT_MAX_CLOSE_PRICE_AGE_S,
+        "settlement_fallback_max_close_price_age_s": (
+            v3_module.SETTLEMENT_FALLBACK_MAX_CLOSE_PRICE_AGE_S
+        ),
+        "settlement_fallback_min_strike_distance": float(
+            v3_module.SETTLEMENT_FALLBACK_MIN_STRIKE_DISTANCE
+        ),
+        "settlement_fallback_min_strike_distance_usd": float(
+            v3_module.SETTLEMENT_FALLBACK_MIN_STRIKE_DISTANCE_USD
+        ),
         "strike_init_grace_s": v3_module.STRIKE_INIT_GRACE_S,
     }
 

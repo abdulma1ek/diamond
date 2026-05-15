@@ -5,6 +5,7 @@ from nautilus_trader.model.objects import Price
 from nautilus_trader.trading.config import StrategyConfig
 
 from src.execution import OrderBookDiagnostic, OrderBookSnapshot
+from src.paper_trader import Prediction
 from src.polymarket_feed import MarketWindow
 from src.strategy import SignalGenerationStrategy
 from src.v3_strategy import (
@@ -38,6 +39,99 @@ def test_nearest_settlement_spot_rejects_stale_tick():
 
     assert price is None
     assert age_s == 3.0
+
+
+def test_v3_settles_with_safe_stale_close_tick_when_outcome_decisive():
+    log_engine = MagicMock()
+    strategy = V3ProductionStrategy(
+        config=StrategyConfig(strategy_id="V3-SETTLE-FALLBACK-TEST"),
+        log_engine=log_engine,
+    )
+    pred = Prediction(
+        direction="NO",
+        btc_entry=Decimal("78901.60"),
+        market_yes=Decimal("0.29"),
+        market_no=Decimal("0.72"),
+        entry_price=Decimal("0.72"),
+        num_tokens=Decimal("0.1388888889"),
+        stake=Decimal("0.10"),
+        signal_score=-0.31,
+        fair_value=Decimal("0.0001"),
+        model_edge=Decimal("0.2258"),
+        timestamp=900.0,
+        settle_ts=1_000.0,
+        settlement_price=Decimal("79039.40"),
+    )
+    strategy.latest_spot = Price.from_str("78722.20")
+    strategy.paper.predictions.append(pred)
+    strategy.paper.pending.append(pred)
+    strategy._settlement_spots.append((_ns(1_007.444), Price.from_str("78722.20")))
+
+    with (
+        patch("src.paper_trader.time.time", return_value=1_030.0),
+        patch.object(strategy, "_refresh_market_window"),
+    ):
+        strategy._on_settle_timer(event=None, print_scoreboard=False)
+
+    assert pred.settled is True
+    assert pred.correct is True
+    assert strategy.paper.pending == []
+    log_engine.technical.assert_any_call(
+        "settlement_fallback",
+        {
+            "reason": "safe_stale_close_tick",
+            "prediction_index": 1,
+            "direction": "NO",
+            "close_age_s": 7.444,
+            "max_close_age_s": 2.0,
+            "fallback_max_close_age_s": 10.0,
+            "settlement_price": 79039.4,
+            "settlement_btc": 78722.2,
+            "distance_from_strike": 317.2,
+            "min_distance_from_strike": 79.0394,
+        },
+    )
+    trade_event = log_engine.trade.call_args.args[0]
+    assert trade_event["settlement_source"] == "safe_stale_close_tick"
+    assert trade_event["close_age_s"] == 7.444
+
+
+def test_v3_keeps_ambiguous_stale_close_tick_pending():
+    log_engine = MagicMock()
+    strategy = V3ProductionStrategy(
+        config=StrategyConfig(strategy_id="V3-SETTLE-AMBIGUOUS-TEST"),
+        log_engine=log_engine,
+    )
+    pred = Prediction(
+        direction="NO",
+        btc_entry=Decimal("78901.60"),
+        market_yes=Decimal("0.29"),
+        market_no=Decimal("0.72"),
+        entry_price=Decimal("0.72"),
+        num_tokens=Decimal("0.1388888889"),
+        stake=Decimal("0.10"),
+        signal_score=-0.31,
+        fair_value=Decimal("0.0001"),
+        model_edge=Decimal("0.2258"),
+        timestamp=900.0,
+        settle_ts=1_000.0,
+        settlement_price=Decimal("79039.40"),
+    )
+    strategy.latest_spot = Price.from_str("79020.00")
+    strategy.paper.predictions.append(pred)
+    strategy.paper.pending.append(pred)
+    strategy._settlement_spots.append((_ns(1_007.444), Price.from_str("79020.00")))
+
+    with (
+        patch("src.paper_trader.time.time", return_value=1_030.0),
+        patch.object(strategy, "_refresh_market_window"),
+        patch.object(strategy, "_log_settlement_delay") as log_delay,
+    ):
+        strategy._on_settle_timer(event=None, print_scoreboard=False)
+
+    assert pred.settled is False
+    assert strategy.paper.pending == [pred]
+    log_delay.assert_called_once_with(pred, 7.444)
 
 
 def test_market_phase_label_classifies_lifecycle():
